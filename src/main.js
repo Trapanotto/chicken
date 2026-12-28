@@ -11,6 +11,7 @@ import { stage } from './route.js';
 import { Stau, solid, collide, J0 } from './stau.js';
 import { Rast, leftEdge, rastPave } from './rast.js';
 import { Wetter } from './wetter.js';
+import { coarse, touch, Quality } from './handy.js';
 import { uTun } from './tun.js';
 import { T0, T1 } from './tunnel.js';
 import { Sound } from './audio.js';
@@ -45,9 +46,9 @@ async function boot() {
 
   // Nachbearbeitung
   const post = new Post(), F = post.uniforms;
-  let q = Math.min(devicePixelRatio || 1, 1.35), top = q, W = 0, H = 0;
-  const size = () => { W = innerWidth || 1280; H = innerHeight || 720; renderer.setPixelRatio(q); renderer.setSize(W, H, false); post.size(W * q, H * q); road.resize(W * q, H * q); cam.aspect = W / H; F.uAsp.value = W / H; cam.updateProjectionMatrix(); };
-  addEventListener('resize', () => { const t = Math.min(devicePixelRatio || 1, 1.35); if (t !== top) q = top = t; size(); if (S.paused) draw(); }); size();
+  const gq = new Quality({ post, road, key, rain }); let q = 1, top = 0, W = 0, H = 0;
+  const size = () => { W = innerWidth || 1280; H = innerHeight || 720; const t = gq.top(W, H); if (Math.abs(t - top) > .001) q = top = t; renderer.setPixelRatio(q); renderer.setSize(W, H, false); post.size(W * q, H * q); road.resize(W * q, H * q); cam.aspect = W / H; F.uAsp.value = W / H; cam.updateProjectionMatrix(); };
+  addEventListener('resize', () => { size(); if (S.paused) draw(); }); size();
   $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); pause(true); }); $('c').addEventListener('webglcontextrestored', () => location.reload());
   const blob = new THREE.Mesh(new THREE.CircleGeometry(.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, map: canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.9)'); q.addColorStop(.5, 'rgba(0,0,0,.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }) })); blob.layers.set(1); blob.renderOrder = 2; scene.add(blob);
 
@@ -68,16 +69,20 @@ async function boot() {
   stau = new Stau({ vs, lanes, spawn, free, snd }); rast = new Rast({ vs, lanes, spawn, makeVehicle, scene });
   const reset = () => { gore.clear(); { const o = S.z; S.z = 0; for (const v of far) v.z -= o; for (const d of D) d.p.z -= o; puffs.live.length = drops.live.length = 0; S.st = 0; stau.reset(); rast.reset(); wx.start(); } sx = 0; press('sp', false); D.forEach((d, i) => { if (d.c0) deb.setColorAt(i, d.c0), d.s = d.s0, deb.instanceColor.needsUpdate = true; }); for (const v of vs) free(v); vs.length = 0; Object.assign(S, { x: 0, y: 0, vx: 0, vy: 0, vz: -4.8, air: false, hunt: 0, jb: 0, edge: 0, time: 0, cx: 99, foc: false, run: 0, bonus: 0, combo: 1, comboT: 0, fp: 0, k: 0, kv: 0, shake: 0, dead: 0, camp: 0, roll: 0, z0: S.z, spin: null }); lanes.forEach((L, i) => { L.v = L.v0 ??= L.v; L.next = 0; for (let d = 85 + i * 32; d < 400; d += rand(55, 105)) if (busy(L, S.z - d) < 3) spawn(L, S.z - d); }); F.uFade.value = 0; hen.body.rotation.set(0, 0, 0); };
   for (let i = 0; i < 9; i++) { const v = makeVehicle(pick(i % 3 ? ['kombi', 'suv', 'limo', 'van'] : ['lkw', 'bus'])); v.g.rotation.y = Math.PI; scene.add(v.g); v.x = [17.4, 13.7, 10][i % 3]; v.v = [23, 29, 34][i % 3]; v.z = -i * 48 + rand(-10, 10); far.push(v); }
-  const go = () => { snd.start(); reset(); S.mode = 'run'; $('intro').hidden = true; $('over').hidden = true; $('hud').hidden = false; snd.cluck(); };
+  const go = () => { snd.start(); reset(); S.mode = 'run'; $('intro').hidden = $('gq').hidden = true; S.aim = null; $('over').hidden = true; $('hud').hidden = false; snd.cluck(); };
   const jump = () => { if (S.mode !== 'run') return; if (S.air || S.cd > 0) { S.jb = .34; return; } S.jb = 0; S.vy = 5.0; S.air = true; snd.flap(); snd.cluck(1.2); };
   const map = { KeyW: 'w', ArrowUp: 'w', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd', KeyS: 's', ArrowDown: 's', Space: 'sp' };
+  let prevA = 0, off = false, fails = 0, good = 0, wait = 8, up = false;
   const held = new Set(), letGo = () => { held.clear(); for (const k in keys) press(k, false); }; // zwei Tasten für dieselbe Richtung zählen einzeln
   const press = (k, on) => { if (on && k === 'sp' && !keys.sp) { if (S.mode === 'intro' || (S.mode === 'over' && S.dead > .95)) go(); else jump(); } keys[k] = on; $('k-' + k)?.classList.toggle('on', on); };
   addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const k = map[e.code]; if (k) held.add(e.code); if (S.paused) { if (e.repeat) return; if (k || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); pause(false); if (k && k !== 'sp') press(k, true); } return; } if (e.code === 'Escape') { if (!e.repeat) pause(true); return; } if (e.code === 'Enter' && S.mode !== 'run' && e.target.tagName !== 'BUTTON') press('sp', true), press('sp', false); if (k) { if (k === 'sp' && e.target.tagName === 'BUTTON' && S.mode !== 'run') { if (e.repeat) e.preventDefault(); return; } e.preventDefault(); if (!e.repeat) press(k, true); } if (e.code === 'KeyC' && !e.repeat) S.view = (S.view ?? (S.fp > .5 ? 1 : 0)) ? 0 : 1; });
   addEventListener('keyup', e => { if (e.key === 'Meta') letGo(); held.delete(e.code); const k = map[e.code]; if (k && ![...held].some(c => map[c] === k)) press(k, false); }); const keep = () => { const m = Math.floor(S.run + S.bonus); if (S.mode === 'run' && !manual && m > best) try { localStorage.setItem('huhn-best', m); } catch { } };
-  const pause = on => { if (on && (S.mode !== 'run' || manual)) return; S.paused = on; if (on) keep(); $('pause').hidden = !on; on ? snd.x?.suspend() : snd.x?.resume(); last = performance.now(); if (!on) $('pause').blur(); };
+  const pause = on => { if (on && (S.mode !== 'run' || manual)) return; S.paused = on; if (on) keep(); $('pause').hidden = !on; $('gq').hidden = !on; if (on) drop(); on ? snd.x?.suspend() : snd.x?.resume(); last = performance.now(); if (!on) $('pause').blur(); };
   addEventListener('blur', () => { letGo(); pause(true); }); addEventListener('pagehide', () => keep()); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.x?.suspend(); } else if (!S.paused) snd.x?.resume(); }); $('pause').onclick = () => pause(false);
   for (const k of ['w', 'a', 'd', 'sp']) { const b = $('k-' + k); let id = null; b.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; press(k, true); try { b.setPointerCapture(id); } catch { } }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === id) { id = null; press(k, false); } }); }
+  const drop = touch($('c'), S, press), grafik = () => { for (const b of $('gq').children) if (b.dataset.q) b.setAttribute('aria-pressed', +b.dataset.q === gq.sel); };
+  for (const b of $('gq').children) if (b.dataset.q) b.onclick = () => { gq.choose(+b.dataset.q); top = 0; off = false; prevA = fails = good = acc = cnt = 0; size(); grafik(); if (S.paused || S.mode === 'intro') draw(); }; grafik(); $('tp1').onclick = () => pause(true); $('tp2').onclick = () => { S.view = (S.view ?? (S.fp > .5 ? 1 : 0)) ? 0 : 1; };
+  if (coarse) { let wl = null; $('go').addEventListener('click', async () => { try { wl ??= await navigator.wakeLock?.request('screen'); wl?.addEventListener('release', () => wl = null); } catch { } }); }
   $('go').onclick = go; $('again').onclick = go;
 
   const say = (t, side) => { document.querySelector('.pop.' + side)?.remove(); const e = document.createElement('div'); e.className = 'pop ' + side; e.textContent = t; $('hud').append(e); setTimeout(() => e.remove(), 1100); };
@@ -93,7 +98,7 @@ async function boot() {
   function sim(dt) {
     S.t += dt; let run = S.mode === 'run';
     if (run) {
-      const tv = keys.w ? 7.2 : keys.s ? 2.6 : 4.8, ax = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), px = S.x, pz = S.z; S.vz = damp(S.vz, -tv, 4, dt); S.vx = damp(S.vx, ax * (S.air ? 6.2 : 5.2), S.air ? 5 : 9, dt); S.x += S.vx * dt; S.z += S.vz * dt; const le = leftEdge(S.run); if (S.x < le) S.x = le, S.vx = 0; if (S.x > 5.75) S.x = 5.75, S.vx = 0; { const c = collide(vs, S, px, pz, le); if (c.hit && !S.bump) { S.bump = .5; S.shake = Math.max(S.shake, .35); snd.bump(); } if (S.bump > 0) S.bump -= dt; else S.bump = 0; if (!S.air && S.y > c.g + .06) S.air = true, S.vy = 0; S.gy = c.g; if (c.roof && !c.roof.roofed && S.y < c.g + .1) { c.roof.roofed = true; close(c.roof, 0, 'Übers Dach', 8); } } S.run = Math.max(0, -S.z); if (S.run >= stage(S.st).at) goal(); if (S.toast > 0 && (S.toast -= dt) <= 0) $('toast').hidden = true;
+      const tv = keys.w ? 7.2 : keys.s ? 2.6 : 4.8, ax = keys.a || keys.d ? (S.aim = null, (keys.d ? 1 : 0) - (keys.a ? 1 : 0)) : S.aim != null ? clamp((S.aim - S.x) * 1.75, -1, 1) : 0, px = S.x, pz = S.z; S.vz = damp(S.vz, -tv, 4, dt); S.vx = damp(S.vx, ax * (S.air ? 6.2 : 5.2), S.aim != null ? 18 : S.air ? 5 : 9, dt); if (S.aim != null && (S.aimT -= dt) <= 0) S.aim = null; S.x += S.vx * dt; S.z += S.vz * dt; const le = leftEdge(S.run); if (S.x < le) S.x = le, S.vx = 0; if (S.x > 5.75) S.x = 5.75, S.vx = 0; { const c = collide(vs, S, px, pz, le); if (c.hit && !S.bump) { S.bump = .5; S.shake = Math.max(S.shake, .35); snd.bump(); } if (S.bump > 0) S.bump -= dt; else S.bump = 0; if (!S.air && S.y > c.g + .06) S.air = true, S.vy = 0; S.gy = c.g; if (c.roof && !c.roof.roofed && S.y < c.g + .1) { c.roof.roofed = true; close(c.roof, 0, 'Übers Dach', 8); } } S.run = Math.max(0, -S.z); if (S.run >= stage(S.st).at) goal(); if (S.toast > 0 && (S.toast -= dt) <= 0) $('toast').hidden = true;
       if (S.air) { S.vy -= (keys.sp && S.vy > -2 ? 5.0 : 11) * dt; S.y += S.vy * dt; if (S.y <= S.gy && S.vy <= 0) { S.y = S.gy; S.air = false; S.cd = .28; if (S.y) snd.bump(); else for (let i = 0; i < 10; i++) drops.spawn(dropAt(S.x, S.z, 1.4)); snd.step(); } }
       S.cd -= dt; if (S.jb > 0) { S.jb -= dt; if (!S.air && S.cd <= 0) jump(); } const p0 = Math.floor(S.ph / Math.PI); S.ph += -S.vz * dt * 3.1; if (!S.air && Math.floor(S.ph / Math.PI) !== p0) { snd.step(); if (!S.y) for (let i = 0; i < 3; i++) drops.spawn(dropAt(S.x, S.z, .7)); }
       S.comboT -= dt; if (S.comboT <= 0) S.combo = 1; S.camp = Math.abs(S.x - (S.px ?? S.x)) < 1.4 ? S.camp + dt : 0; if (S.camp === 0) S.px = S.x; S.px ??= S.x;
@@ -163,12 +168,11 @@ async function boot() {
 
   reset(); for (let i = 0; i < 60; i++) sim(1 / 30); view(.03); renderer.compile(scene, cam); draw();
   $('load').hidden = true; $('go').hidden = false; $('go').focus({ preventScroll: true });
-  let prevA = 0, off = false, fails = 0, good = 0, wait = 8, up = false;
   const frame = now => { requestAnimationFrame(frame); if (manual || S.paused) { last = now; return; } const raw = (now - last) / 1000; last = now; let dt = Math.min(raw, .05); acc += raw; if (raw > .25) { acc = cnt = 0; } else if (++cnt === 50) { const a = acc / 50; acc = cnt = 0; if (prevA && a > prevA * .93) { if (++fails >= 3) { q = top; off = true; prevA = 0; size(); } } else fails = 0; // hilft weniger Auflösung nicht, bremst der Bildschirm und nicht die Grafik
-      if (!off && a > .0195 && q > .6) { prevA = a; q = Math.max(.6, q * .87); size(); good = 0; if (up) wait = Math.min(wait * 2, 128), up = false; } else { prevA = 0; good = a < .0178 ? good + 1 : 0; if (q < top && good >= wait) q = Math.min(top, q / .87), up = true, good = 0, size(); } } if (S.mode === 'over' && S.dead < .34) dt *= S.dead < .012 ? .08 : .3; const n = dt > .02 ? 2 : 1; for (let i = 0; i < n; i++) sim(dt / n); view(dt); draw(); };
+      if (gq.auto && a > .0195 && !off && q <= top * .66 && gq.lv < 2) { gq.set(gq.lv + 1); top = 0; prevA = fails = good = 0; size(); } else if (gq.auto && !off && a > .0195 && q > Math.min(.6, top * .6)) { prevA = a; q = Math.max(Math.min(.6, top * .6), q * .87); size(); good = 0; if (up) wait = Math.min(wait * 2, 128), up = false; } else { prevA = 0; good = a < .0178 ? good + 1 : 0; if (q < top && good >= wait) q = Math.min(top, q / .87), up = true, good = 0, size(); } } if (S.mode === 'over' && S.dead < .34) dt *= S.dead < .012 ? .08 : .3; const n = dt > .02 ? 2 : 1; for (let i = 0; i < n; i++) sim(dt / n); view(dt); draw(); };
   requestAnimationFrame(frame);
   // Prüfzugang für Tests: Zeit von Hand weiterschalten
-  window.huhn = { wx, stau, view, draw, post, road, rain, puffs, glows, drops, hen, chunks, wheels, alps, key, beams, S, vs, lanes, renderer, cam, scene, go, press, spawn, kill, get q() { return q; }, set q(v) { q = v; size(); }, sim, hold(on = true) { manual = on; last = performance.now(); }, tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) { sim(dt); view(dt); } draw(); } };
+  window.huhn = { gq, wx, stau, view, draw, post, road, rain, puffs, glows, drops, hen, chunks, wheels, alps, key, beams, S, vs, lanes, renderer, cam, scene, go, press, spawn, kill, get q() { return q; }, set q(v) { q = v; size(); }, sim, hold(on = true) { manual = on; last = performance.now(); }, tick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) { sim(dt); view(dt); } draw(); } };
 }
 const LCOL = 0xfff0d8;
 boot().catch(e => { console.error(e); $('load').hidden = false; $('load').textContent = 'Das Spiel konnte nicht starten. Es braucht einen Browser mit WebGL 2.'; });

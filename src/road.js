@@ -106,8 +106,10 @@ gN=normalize(vec3(g.x*.66,1.,g.y*1.30));`)
     const mesh = this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(31.4, 1400, 1, 60).rotateX(-Math.PI / 2), m);
     mesh.position.set(6.85, 0, -500); mesh.receiveShadow = true; scene.add(mesh);
   }
-  resize(w, h) { this.rt.setSize(Math.round(w * .5), Math.round(h * .5)); this.uniforms.uReflH.value = h * .5; }
+  k = .5; skip = false; odd = 0;
+  resize(w, h) { this.rt.setSize(Math.round(w * this.k), Math.round(h * this.k)); this.uniforms.uReflH.value = h * this.k; this.odd = 0; }
   render(renderer, scene, cam) {
+    if (this.skip && this.odd++ % 2) return; // sparsame Stufe: Spiegelung nur in jedem zweiten Bild
     const v = this.cam, p = new THREE.Vector3(), t = new THREE.Vector3(0, 0, -1), u = new THREE.Vector3(0, 1, 0);
     cam.updateMatrixWorld(); p.setFromMatrixPosition(cam.matrixWorld);
     const q = cam.getWorldQuaternion(new THREE.Quaternion()); t.applyQuaternion(q); u.applyQuaternion(q);
