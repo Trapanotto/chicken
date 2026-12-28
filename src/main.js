@@ -8,6 +8,8 @@ import { Sprites, makeRain } from './fx.js';
 import { Post } from './post.js';
 import { Gore } from './gore.js';
 import { stage } from './route.js';
+import { uTun } from './tun.js';
+import { T0, T1 } from './tunnel.js';
 import { Sound } from './audio.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,7 +31,7 @@ async function boot() {
   const puffs = new Sprites(scene, 1000, 'puff'), glows = new Sprites(scene, 420, 'glow'), drops = new Sprites(scene, 1400, 'drop'), rain = makeRain(scene), snd = new Sound(), gore = new Gore(scene, calm);
 
   // Licht
-  scene.add(new THREE.HemisphereLight(0x7f9ccb, 0x1c1a18, .36));
+  const hemi = new THREE.HemisphereLight(0x7f9ccb, 0x1c1a18, .36), hA = new THREE.Color(0x7f9ccb), hB = new THREE.Color(0xffc489), fA = FOG.clone(), fB = new THREE.Color(.085, .060, .036); scene.add(hemi);
   const key = new THREE.SpotLight(0xffd0a4, 100, 17, .62, 1, 1.62); key.castShadow = true; key.shadow.mapSize.set(1536, 1536); key.shadow.camera.near = .5; key.shadow.camera.far = 24; key.shadow.bias = -.0006; key.shadow.normalBias = .01; key.shadow.radius = 1.6; scene.add(key, key.target);
   const beams = [0, 1, 2, 3].map(() => { const s = new THREE.SpotLight(0xffe4bc, 0, 75, .92, 1, 1.35); scene.add(s, s.target); return s; });
   const red = new THREE.PointLight(0xff2410, 0, 9, 1.6); scene.add(red);
@@ -143,13 +145,14 @@ async function boot() {
     const back = vs.filter(v => v.z - v.L / 2 > S.z - 5).sort((a, b) => a.z - b.z)[0]; if (back) { red.position.set(back.x, .7, back.z - back.L / 2 - .3); red.intensity = 3; } else red.intensity = 0;
     // Endlos-Kulisse
     { const n = Math.floor((-S.z - 24) / CH); for (const c of chunks) { const k = n + ((c.userData.i - n) % 3 + 3) % 3; c.position.z = -k * CH; } }
+    { const z = chunks[0].position.z; uTun.value.set(z - T0, z - T1); S.tun = smooth(z - T0 + 3, z - T0 - 14, cam.position.z) * smooth(z - T1 - 2, z - T1 + 14, cam.position.z); hemi.intensity = lerp(.36, .95, S.tun); hemi.color.lerpColors(hA, hB, S.tun); scene.environmentIntensity = lerp(.54, .17, S.tun); scene.fog.color.lerpColors(fA, fB, S.tun); snd.tunnel(S.tun); }
     const near0 = chunks.reduce((a, c) => { const z = c.position.z - 196; return z < S.z + 5 && z > a ? z : a; }, -1e9); train.position.set(trainX, 8.1, near0); rain.uniforms.uB.value = chunks.reduce((a, c) => { for (const o of [196, 406]) { const z = c.position.z - o; if (z < S.z + 5 && z > a) a = z; } return a; }, -1e9); alps.position.z = S.z; alps.position.x = S.x * .9; road.update(S.z, S.t); sky.uniforms.uT.value = S.t; rain.uniforms.uT.value = S.t;
     for (let i = 0; i < DN; i++) { const d = D[i]; o3.position.copy(d.p); o3.rotation.set(d.r.x, d.r.y, d.r.z); o3.scale.set(d.s * .7, d.s, d.s); o3.updateMatrix(); deb.setMatrixAt(i, o3.matrix); } deb.instanceMatrix.needsUpdate = true;
     // Leuchten
     glows.begin(); const cz = cam.position.z, put = (x, y, z, s, c, a) => { const d = Math.max(0, cz - z); if (z > cz) return; const at = Math.exp(-d * .0034); glows.put(x, y, z, s * (1 + d * .005), c[0], c[1], c[2], a * at); };
     for (const v of vs) for (const l of v.lamps) put(v.x + l[0], l[1], v.z + l[2] + .1, l[3] * .92, [3.3, 2.75, 2.05], .85 * smooth(.5, 8, cz - v.z - l[2])); for (const v of vs) for (const l of v.lamps) put(v.x + l[0] * .9, l[1] - .05, v.z + l[2] + .3, v.truck ? 3.6 : 2.9, [1.5, 1.2, .85], .24 * smooth(4, 12, cz - v.z - l[2])); for (const v of vs) if (v.tx !== null && Math.abs(v.tx - v.x) > .05 && Math.floor(S.t * 3.2) % 2 === 0) { const s = Math.sign(v.tx - v.lane.x) || 1; put(v.x + s * v.w * .86, .75, v.z + v.L / 2 + .1, .7, [3.6, 1.6, .2], 1); } for (const v of far) for (const l of v.tails) put(v.x - l[0], l[1], v.z - l[2] + .1, l[3], [3, .28, .1], .8);
     for (const c of chunks) for (const l of c.userData.glows) { const z = c.position.z + l[2]; if (z < cz && z > cz - 480) put(l[0], l[1], z, l[3], l[4], l[5] === undefined ? .8 : (Math.floor(S.t * 7) % 9 === l[5] ? 1.5 : .35)); } for (const l of alpsLights) glows.put(l[0], l[1], S.z + l[2], l[3], l[4][0], l[4][1], l[4][2], .8); glows.end();
-    wheels.update([...vs, ...far], S.z); F.uT.value = S.t % 1000; F.uWet.value = damp(F.uWet.value, .62 + S.wind * 1.2, S.wind > .3 ? 6 : .8, dt); F.uBlur.value = calm ? 0 : clamp(.25 + S.wind * .8 + (dead ? .9 : 0)) * f;
+    wheels.update([...vs, ...far], S.z); F.uT.value = S.t % 1000; F.uWet.value = damp(F.uWet.value, .62 * (1 - S.tun) + S.wind * 1.2, S.wind > .3 ? 6 : .8, dt); F.uBlur.value = calm ? 0 : clamp(.25 + S.wind * .8 + (dead ? .9 : 0)) * f;
     const m = Math.floor(S.run + S.bonus); $('m').textContent = `${m} m`; $('b').textContent = `Rekord ${Math.max(best, m)} m`; $('x').textContent = S.combo > 1 ? `×${S.combo}` : ''; { const g = stage(S.st), a = S.st ? stage(S.st - 1).at : 0, r = Math.max(0, Math.ceil(g.at - S.run)), t = `${g.name} ${r} m`; if (S.zt !== t) { S.zt = t; $('zn').textContent = g.name; $('zm').textContent = `${r} m`; $('zb').style.transform = `scaleX(${clamp((S.run - a) / (g.at - a)).toFixed(3)})`; } }
   }
   function draw() { renderer.info.reset(); cam.layers.set(0); road.cam.layers.set(0); cam.layers.enable(1); hen.fp.visible && (hen.fp.visible = false, hen.fp.userData.v = 1); road.render(renderer, scene, cam); if (hen.fp.userData.v) hen.fp.visible = true, hen.fp.userData.v = 0; post.render(renderer, scene, cam); }

@@ -1,5 +1,6 @@
 // Nasser Asphalt: Kornstruktur, Pfützen, Markierungen und planare Spiegelung
 import * as THREE from 'three';
+import { uTun } from './tun.js';
 import { dataTex, makeNoise, rng, canvasTex, clamp, smooth } from './util.js';
 
 const N = makeNoise(11);
@@ -33,20 +34,20 @@ export class Road {
   constructor(scene) {
     this.rt = new THREE.WebGLRenderTarget(960, 540, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cam = new THREE.PerspectiveCamera();
-    const U = this.uniforms = { tAsphalt: { value: asphaltTex() }, tNoise: { value: noiseTex }, tCrack: { value: crackTex() }, tRefl: { value: this.rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uReflH: { value: 540 }, uTime: { value: 0 }, uDn: { value: new THREE.Vector3(0, -1, 1.78) }, uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
+    const U = this.uniforms = { tAsphalt: { value: asphaltTex() }, tNoise: { value: noiseTex }, tCrack: { value: crackTex() }, tRefl: { value: this.rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uReflH: { value: 540 }, uTime: { value: 0 }, uDn: { value: new THREE.Vector3(0, -1, 1.78) }, uTun, uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
     const m = this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, metalness: 0 });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D tAsphalt,tNoise,tCrack,tRefl; uniform mat4 uReflMat; uniform float uTime,uReflH; uniform vec4 uLamp[8]; uniform vec3 uDn;
+varying vec3 vW; uniform sampler2D tAsphalt,tNoise,tCrack,tRefl; uniform mat4 uReflMat; uniform float uTime,uReflH; uniform vec4 uLamp[8]; uniform vec3 uDn; uniform vec2 uTun; float gTun;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
 vec2 rings(vec2 p,float t){vec2 o=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?3.1:4.7)+float(k)*7.3;vec2 c=floor(q);float h=h21(c+floor(t+h21(c)));float f=fract(t+h21(c));
  vec2 d=fract(q)-.5-(vec2(h,fract(h*57.))-.5)*.4;float r=length(d);float w=sin((r-f*.45)*70.)*smoothstep(.06,0.,abs(r-f*.45))*(1.-f);o+=d/max(r,.001)*w;}return o;}
 float gPud;float gNdv;vec3 gN; vec4 stones(vec2 p){ vec2 i=floor(p), f=fract(p); float d1=9., d2=9., id=0.; vec2 c=vec2(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(float(x),float(y)), h=fract(sin(vec2(dot(i+o,vec2(127.1,311.7)),dot(i+o,vec2(269.5,183.3))))*43758.5453), r=o+h*.86+.07-f; float d=dot(r,r); if(d<d1){ d2=d1; d1=d; c=r; id=h.x; } else if(d<d2) d2=d; } return vec4(c,sqrt(d2)-sqrt(d1),id); } float fan(vec3 p,vec3 e,vec3 up){ vec3 a=p-up*dot(p,up), b=e-up*dot(e,up); float la=length(a), lb=length(b); if(p.z>-1.||la>80.)return 0.; float s=length(cross(a,b))/(la*lb); return (.62*exp(-s*s*90.)+.60*exp(-s*s*7.5))*smoothstep(la,la*.75,lb)*smoothstep(-.10,.42,lb/la+.12)*smoothstep(80.,40.,la)*step(0.,dot(a,b)); }`)
         .replace('#include <map_fragment>', `
-vec2 wp=vW.xz; vec3 Vv=cameraPosition-vW; float dist=length(Vv); Vv/=dist;
+gTun=smoothstep(uTun.x+1.,uTun.x-7.,vW.z)*smoothstep(uTun.y-1.,uTun.y+7.,vW.z); vec2 wp=vW.xz; vec3 Vv=cameraPosition-vW; float dist=length(Vv); Vv/=dist;
 vec4 a1=texture2D(tAsphalt,wp/1.12), a2=texture2D(tAsphalt,wp.yx/1.93+.37);
 vec4 n1=texture2D(tNoise,wp/vec2(7.,52.)), n2=texture2D(tNoise,wp/2.7), n3=texture2D(tNoise,wp/vec2(47.,130.)+.2);
 vec4 a3=texture2D(tAsphalt,wp/5.9+.11), a4=texture2D(tAsphalt,wp.yx/.53+.71); float hgt=mix(mix(mix(a1.a,a2.a,.4),a3.a,.12),a4.a,.62*smoothstep(7.,1.4,dist));
@@ -73,7 +74,7 @@ float gs=mix(1.,.45,mk)*mix(1.,.04,pud);
 vec2 g=((a1.xy-.5)*.31*(.55+.9*n2.b)+(a2.yx-.5)*.14+(a3.xy-.5)*.03+(a4.yx-.5)*.36*smoothstep(7.,1.,dist))*mix(1.15,.85,damp_)*gs*mix(.2,1.,smoothstep(16.,1.5,dist)); g+=(n2.rg-.5)*.05*(1.-pud);
 g-=sT.xy*sE*.80*sF*gs*(.4+sT.w);
 { float kg=smoothstep(.44,.54,n3.b)*smoothstep(14.,5.,dist)*(1.-pud); g+=vec2(texture2D(tCrack,(wp+vec2(.014,0.))/9.3).r-c0,texture2D(tCrack,(wp+vec2(0.,.014))/9.3).r-c0)*kg*.30; }
-if(dist<11.)g+=rings(wp,uTime*1.1)*mix(.03,.060,pud)*smoothstep(11.,4.,dist);
+if(dist<11.)g+=(1.-gTun)*rings(wp,uTime*1.1)*mix(.03,.060,pud)*smoothstep(11.,4.,dist);
 g+=pud*(texture2D(tNoise,wp/1.3+uTime*.03).rg-.5)*.012;
 gN=normalize(vec3(g.x*.66,1.,g.y*1.30));`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.40,.27,damp_),.09,pud);')
@@ -98,7 +99,8 @@ gN=normalize(vec3(g.x*.66,1.,g.y*1.30));`)
  for(int i=0;i<NUM_SPOT_LIGHTS;i++) if(spotLights[i].color.r>.01) fa+=fan(spotLights[i].position,e_,up_);
 #endif
  for(int i=0;i<8;i++) if(uLamp[i].w>0.) fa+=fan((viewMatrix*vec4(uLamp[i].xyz,1.)).xyz,e_,up_); fa=fa/(1.+fa*.35); float gk_=mix(a1.a,a4.a,.5); outgoingLight+=vec3(1.,.80,.55)*fa*.105*mix(.12+3.6*gk_*gk_,(.40+1.4*gk_)*clamp(.36-gN.z*3.6,.06,2.8),smoothstep(9.,2.5,dist)*(1.-pud))*(1.-pud*.50)*mix(.10,1.,sh)*(1.-.5*mk); }
- outgoingLight+=acc*fr*mix(mix(.46,.86,damp_)*mix(.80,1.,sh),mix(.85,1.,sh),pud)*mix(1.,.6,mk)*(1.-.5*clamp(crk+seam,0.,1.)); outgoingLight*=mix(.52,1.,sh); }
+ outgoingLight+=acc*fr*mix(mix(.46,.86,damp_)*mix(.80,1.,sh),mix(.85,1.,sh),pud)*mix(1.,.6,mk)*(1.-.5*clamp(crk+seam,0.,1.)); outgoingLight*=mix(.52,1.,sh);
+ if(gTun>0.){ vec3 L=vec3(0.); float zc=(floor(vW.z/8.)+.5)*8., tx=vW.x<7.5?-1.12:15.6; for(int i=-1;i<=1;i++)for(int k=0;k<2;k++){ vec3 l=vec3(tx+(k==0?-3.6:3.6),6.05,zc+float(i)*8.)-vW; float d=length(l); L+=vec3(1.,.70,.38)*max(0.,dot(gN,l/d))/(1.+d*d*.09); } outgoingLight=mix(outgoingLight,outgoingLight*.72+alb*L*2.6*mix(.75,1.,sh),gTun); } }
 #include <opaque_fragment>`);
     };
     const mesh = this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(31.4, 1400, 1, 60).rotateX(-Math.PI / 2), m);

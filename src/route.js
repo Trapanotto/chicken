@@ -2,7 +2,7 @@
 export const LAP = 1260;
 export const STAGES = [
   { at: 100, name: 'Gackerswil' },
-  { at: 212, name: 'Güggelitunnel' },
+  { at: 234, name: 'Güggelitunnel' },
   { at: 392, name: 'Eierbrugg' },
   { at: 548, name: 'Stauende' },
   { at: 722, name: 'Raststätte Chörbli' },
