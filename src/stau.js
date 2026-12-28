@@ -37,9 +37,9 @@ export class Stau {
 }
 // Stehende Fahrzeuge sind fest: man prallt ab, statt zu sterben, und kann über Dächer laufen
 export const solid = v => (v.jam || v.park) && v.v < 6.5;
-export function collide(vs, S, px, pz) { let g = 0, roof = null, hit = false;
+export function collide(vs, S, px, pz, le = -8.4) { let g = 0, roof = null, hit = false;
   for (const v of vs) { if (!solid(v) || Math.abs(v.z - S.z) > v.L / 2 + 1) continue;
     for (const b of v.boxes) { const x0 = v.x + b[0] - .12, x1 = v.x + b[1] + .12, z0 = v.z + b[4] - .2, z1 = v.z + b[5] + .24; if (S.x <= x0 || S.x >= x1 || S.z <= z0 || S.z >= z1) continue;
       if (S.y >= b[3] - .22) { if (b[3] > g) g = b[3], roof = v; continue; } if (S.y + .46 <= b[2]) continue;
-      hit = true; const side = px <= x0 + .02 ? x0 : px >= x1 - .02 ? x1 : null; if (side !== null && side > -8.45 && side < 5.8) { S.x = side; S.vx = 0; } else if (pz >= z1 - .3 || S.z > v.z) { S.z = z1; S.vz = Math.max(0, v.v); } else { S.z = z0; S.vz = Math.min(0, S.vz); } } }
+      hit = true; const side = px <= x0 + .02 ? x0 : px >= x1 - .02 ? x1 : null; if (side !== null && side > le - .05 && side < 5.8) { S.x = side; S.vx = 0; } else if (pz >= z1 - .3 || S.z > v.z) { S.z = z1; S.vz = Math.max(0, v.v); } else { S.z = z0; S.vz = Math.min(0, S.vz); } } }
   return { g, roof, hit }; }

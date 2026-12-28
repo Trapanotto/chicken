@@ -114,9 +114,9 @@ gN=normalize(vec3(g.x*.66,1.,g.y*1.30));`)
     v.position.set(p.x, -p.y, p.z); v.up.set(u.x, -u.y, u.z); v.lookAt(p.x + t.x, -(p.y + t.y), p.z + t.z);
     v.projectionMatrix.copy(cam.projectionMatrix); v.projectionMatrixInverse.copy(cam.projectionMatrixInverse); v.updateMatrixWorld(); { const d = new THREE.Vector3(0, 1, 0).transformDirection(v.matrixWorldInverse), l = Math.hypot(d.x, d.y); if (l > .05) this.uniforms.uDn.value.set(d.x / l, d.y / l, cam.aspect); }
     this.uniforms.uReflMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
-    this.mesh.visible = false; const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    this.mesh.visible = false; if (this.extra) this.extra.visible = false; const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null);
-    renderer.shadowMap.autoUpdate = sa; this.mesh.visible = true;
+    renderer.shadowMap.autoUpdate = sa; this.mesh.visible = true; if (this.extra) this.extra.visible = true;
   }
   update(z, t) { this.mesh.position.z = Math.round(z / 18) * 18 - 500; this.uniforms.uTime.value = t; }
 }
