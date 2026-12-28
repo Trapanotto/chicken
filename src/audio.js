@@ -14,6 +14,7 @@ export class Sound {
   step() { this.noise(2600, 1500, .035, .16, 0, .004, 2); }
   bonus() { this.tone('triangle', 880, 890, .09, .3, 0, 0, 1000); this.tone('triangle', 1320, 1330, .16, .3, 0, .08, 1400); }
   tunnel(k) { if (!this.x || Math.abs(k - (this.tk ?? 0)) < .01) return; this.tk = k; const t = this.x.currentTime; this.hall.gain.setTargetAtTime(k * .9, t, .12); this.rain.gain.setTargetAtTime(.022 * (1 - k), t, .2); this.low.gain.setTargetAtTime(.12 + k * .16, t, .2); }
+  bump() { this.noise(240, 90, .16, 1.6, 0, .003, .9); this.tone('triangle', 210, 120, .12, .5, 0, 0, 240); }
   goal() { [660, 880, 1320].forEach((f, i) => this.tone('triangle', f, f * 1.005, i === 2 ? .42 : .13, .34, 0, i * .12, f * 1.3)); this.cluck(1.15); }
   thud(k) { this.noise(170, 38, .32, 4.5 * k, 0, .003, .6); this.noise(1500, 300, .12, .8 * k, 0, .003); }
   crash(T) { this.noise(T ? 150 : 210, 30, 1.1, 6, 0, .002, .5); this.tone('triangle', T ? 105 : 140, 34, .55, 2.6, 0, 0, 90); this.noise(1100, 160, .28, 2.6, 0, .002, 1.2); this.noise(6200, 2600, .55, .9, 0, .003, 1.5, .05); this.noise(300, 40, .7, 4, 0, .004, .5); this.noise(3000, 400, .4, .8, 0, .004); this.tone('sawtooth', 900, 380, .5, .9, 0, .03, 1500); this.tone('sawtooth', 700, 250, .35, .6, .2, .3, 1200); }
