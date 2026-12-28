@@ -13,5 +13,6 @@ export class Sound {
   cluck(p = 1) { this.tone('sawtooth', 520 * p, 330 * p, .07, .6, 0, 0, 1100); this.tone('sawtooth', 480 * p, 700 * p, .12, .55, 0, .13, 1300); }
   step() { this.noise(2600, 1500, .035, .16, 0, .004, 2); }
   bonus() { this.tone('triangle', 880, 890, .09, .3, 0, 0, 1000); this.tone('triangle', 1320, 1330, .16, .3, 0, .08, 1400); }
-  crash() { this.noise(300, 40, .7, 4, 0, .004, .5); this.noise(3000, 400, .4, .8, 0, .004); this.tone('sawtooth', 900, 380, .5, .9, 0, .03, 1500); this.tone('sawtooth', 700, 250, .35, .6, .2, .3, 1200); }
+  thud(k) { this.noise(170, 38, .32, 4.5 * k, 0, .003, .6); this.noise(1500, 300, .12, .8 * k, 0, .003); }
+  crash(T) { this.noise(T ? 150 : 210, 30, 1.1, 6, 0, .002, .5); this.tone('triangle', T ? 105 : 140, 34, .55, 2.6, 0, 0, 90); this.noise(1100, 160, .28, 2.6, 0, .002, 1.2); this.noise(6200, 2600, .55, .9, 0, .003, 1.5, .05); this.noise(300, 40, .7, 4, 0, .004, .5); this.noise(3000, 400, .4, .8, 0, .004); this.tone('sawtooth', 900, 380, .5, .9, 0, .03, 1500); this.tone('sawtooth', 700, 250, .35, .6, .2, .3, 1200); }
 }

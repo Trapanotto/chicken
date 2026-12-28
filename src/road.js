@@ -52,7 +52,7 @@ vec4 n1=texture2D(tNoise,wp/vec2(7.,52.)), n2=texture2D(tNoise,wp/2.7), n3=textu
 vec4 a3=texture2D(tAsphalt,wp/5.9+.11), a4=texture2D(tAsphalt,wp.yx/.53+.71); float hgt=mix(mix(mix(a1.a,a2.a,.4),a3.a,.12),a4.a,.62*smoothstep(7.,1.4,dist));
 float sF=smoothstep(4.6,1.2,dist), sE=0.; vec4 sT=vec4(0.); if(sF>.0){ sT=stones(mod(wp,64.)*88.+(a4.xy-.5)*1.5+(a1.xy-.5)*1.1); float rd=length(sT.xy); sE=smoothstep(.62,.16,rd+(a4.b-.5)*.35)*smoothstep(.22,.60,sT.w+(a1.b-.5)*.5); hgt=mix(hgt,hgt*.62+sE*(.22+.55*sT.w),sF*.80); }
 float cx=wp.x>7.?wp.x-13.7:wp.x;
-float lx=mod(cx+5.55,3.7)-1.85; float rut=exp(-pow((abs(lx)-.82)/.36,2.))*step(abs(cx),5.55);
+float lx=mod(cx+5.55,3.7)-1.85; float rut=exp(-pow((abs(lx)-.82)/.36,2.))*step(wp.x<0.?-9.:-5.55,cx)*step(cx,5.55);
 float pud=smoothstep(.476,.532,n1.r*.36+n3.g*.57+n2.b*.04+(n3.a-.5)*.05+(n3.r-.5)*.22+rut*.075+smoothstep(4.9,6.4,cx)*.05-hgt*.035);
 float damp_=smoothstep(.24,.46,n1.g*.6+n3.r*.4);
 float c0=texture2D(tCrack,wp/9.3).r, crk=c0*smoothstep(.44,.54,n3.b); 
@@ -62,9 +62,9 @@ float tar=line(cx+3.1+.12*sin(wp.y*.31),.055,.01+fwidth(cx))*smoothstep(.45,.5,n
 alb*=1.-.3*rut; alb*=1.-.85*clamp(crk+seam,0.,1.);
 float ax=fwidth(cx)*.8+.004, az=fwidth(wp.y)*.8+.01;
 float dash=smoothstep(-az,az,3.-abs(mod(wp.y,18.)-9.));
-float mk=max(line(abs(cx)-5.55,.078,ax),line(abs(cx)-1.85,.066,ax)*dash);
-float hz=mod(wp.y,96.)-48., gx=wp.x+7.3; // Sperrfläche auf dem Pannenstreifen
-mk=max(mk,step(abs(gx),.75)*step(abs(hz),1.7)*max(line(mod(hz,.42)-.21,.11,az),step(.66,abs(gx))));
+float mk=max(line(abs(cx)-5.55,.078,ax)*(wp.x<-4.?dash:1.),line(abs(cx)-1.85,.066,ax)*dash);
+float hz=mod(wp.y,96.)-48., gx=wp.x+7.9; // schraffiertes Feld in der linken Spur
+mk=max(mk,step(abs(gx),.48)*step(abs(hz),1.0)*max(line(mod(hz,.42)-.21,.11,az),step(.42,abs(gx))));
 float wear=smoothstep(.30,.52,n2.a*.5+n1.b*.35+hgt*.28);
 mk*=mix(.25,1.,wear);
 alb=mix(alb,vec3(.37,.365,.35)*(.60+.55*hgt),mk);
