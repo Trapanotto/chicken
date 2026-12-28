@@ -6,6 +6,7 @@ import { makeVehicle, Wheels } from './vehicles.js';
 import { Chicken, fGeo, fMat } from './chicken.js';
 import { Sprites, makeRain } from './fx.js';
 import { Post } from './post.js';
+import { Gore } from './gore.js';
 import { Sound } from './audio.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,7 +25,7 @@ async function boot() {
   await step('Verkehr rollt an …');
   const train = makeTrain(); scene.add(train); let trainX = 200;
   const wheels = new Wheels(scene), hen = new Chicken(); scene.add(hen.g); cam.add(hen.fp); hen.fp.position.set(0, -.098, -.10);
-  const puffs = new Sprites(scene, 1000, 'puff'), glows = new Sprites(scene, 420, 'glow'), drops = new Sprites(scene, 1400, 'drop'), rain = makeRain(scene), snd = new Sound();
+  const puffs = new Sprites(scene, 1000, 'puff'), glows = new Sprites(scene, 420, 'glow'), drops = new Sprites(scene, 1400, 'drop'), rain = makeRain(scene), snd = new Sound(), gore = new Gore(scene, calm);
 
   // Licht
   scene.add(new THREE.HemisphereLight(0x7f9ccb, 0x1c1a18, .36));
@@ -58,7 +59,7 @@ async function boot() {
   const hunt = () => { const x = clamp(S.x, -7.7, 5.6), mx = clamp(S.x, -8.15, 5.9), clear = (v, w) => vs.every(u => { if (u === v || Math.abs(u.x - x) > u.w + w + .25) return true; const d0 = u.z - v.z, T = (S.z - v.z) / (v.v - S.vz), d1 = d0 + (u.v - v.v) * T, m = (u.L + v.L) / 2 + 3; return d0 * d1 > 0 && Math.min(Math.abs(d0), Math.abs(d1)) > m; });
     const c = vs.filter(v => v.tx === null && !v.truck && S.z - v.z > 95 && S.z - v.z < 230 && Math.abs(v.x - x) < 3.2 && clear(v, v.w)).sort((a, b) => b.z - a.z)[0]; if (c) { c.tx = x; return true; }
     if (busy({ x: mx, v: 27 }, S.z - 260, 2) > 1) return false; const m = spawn({ x: mx, v: 27, m: ['moto'] }, S.z - 260); m.x = mx; if (clear(m, m.w)) return true; vs.pop(); free(m); return false; };
-  const reset = () => { sx = 0; press('sp', false); D.forEach((d, i) => { if (d.c0) deb.setColorAt(i, d.c0), d.s = d.s0, deb.instanceColor.needsUpdate = true; }); for (const v of vs) free(v); vs.length = 0; Object.assign(S, { x: 0, y: 0, vx: 0, vy: 0, vz: -4.8, air: false, hunt: 0, jb: 0, edge: 0, time: 0, cx: 99, foc: false, run: 0, bonus: 0, combo: 1, comboT: 0, fp: 0, k: 0, kv: 0, shake: 0, dead: 0, camp: 0, roll: 0, z0: S.z, spin: null }); lanes.forEach((L, i) => { L.v = L.v0 ??= L.v; L.next = 0; for (let d = 85 + i * 32; d < 400; d += rand(55, 105)) if (busy(L, S.z - d) < 3) spawn(L, S.z - d); }); F.uFade.value = 0; hen.body.rotation.set(0, 0, 0); };
+  const reset = () => { gore.clear(); sx = 0; press('sp', false); D.forEach((d, i) => { if (d.c0) deb.setColorAt(i, d.c0), d.s = d.s0, deb.instanceColor.needsUpdate = true; }); for (const v of vs) free(v); vs.length = 0; Object.assign(S, { x: 0, y: 0, vx: 0, vy: 0, vz: -4.8, air: false, hunt: 0, jb: 0, edge: 0, time: 0, cx: 99, foc: false, run: 0, bonus: 0, combo: 1, comboT: 0, fp: 0, k: 0, kv: 0, shake: 0, dead: 0, camp: 0, roll: 0, z0: S.z, spin: null }); lanes.forEach((L, i) => { L.v = L.v0 ??= L.v; L.next = 0; for (let d = 85 + i * 32; d < 400; d += rand(55, 105)) if (busy(L, S.z - d) < 3) spawn(L, S.z - d); }); F.uFade.value = 0; hen.body.rotation.set(0, 0, 0); };
   for (let i = 0; i < 9; i++) { const v = makeVehicle(pick(i % 3 ? ['kombi', 'suv', 'limo', 'van'] : ['lkw', 'bus'])); v.g.rotation.y = Math.PI; scene.add(v.g); v.x = [17.4, 13.7, 10][i % 3]; v.v = [23, 29, 34][i % 3]; v.z = -i * 48 + rand(-10, 10); far.push(v); }
   const go = () => { snd.start(); reset(); S.mode = 'run'; $('intro').hidden = true; $('over').hidden = true; $('hud').hidden = false; snd.cluck(); };
   const jump = () => { if (S.mode !== 'run') return; if (S.air || S.cd > 0) { S.jb = .34; return; } S.jb = 0; S.vy = 5.0; S.air = true; snd.flap(); snd.cluck(1.2); };
@@ -74,9 +75,9 @@ async function boot() {
 
   const say = (t, side) => { document.querySelector('.pop.' + side)?.remove(); const e = document.createElement('div'); e.className = 'pop ' + side; e.textContent = t; $('hud').append(e); setTimeout(() => e.remove(), 1100); };
   const close = (v, gap, txt, pts) => { const side = v.x < S.x ? 'l' : 'r'; const moved = Math.abs(S.x - S.cx) > .7 || txt !== 'Knapp'; if (S.comboT > 0) S.combo = moved ? Math.min(5, S.combo + 1) : Math.max(1, S.combo - 1); S.cx = S.x; S.comboT = 4.5; const p = pts * S.combo; S.bonus += p; say(`${txt} +${p}`, side); snd.bonus(); };
-  const plumes = (a, b, vz, up) => { for (let i = a; i < b; i++) { const d = D[i]; if (!d.c0) d.c0 = new THREE.Color(), deb.getColorAt(i, d.c0), d.s0 = d.s; d.p.set(S.x + rand(-.25, .25), S.y + .35 + rand(-.15, .35), S.z - rand(.1, .9)); d.v.set(rand(-2.6, 2.6), rand(.8, up), vz * rand(.93, 1.12)); d.w = 1.8; d.k = .3; d.s = rand(.06, .13); deb.setColorAt(i, tc.set(pick([0xf0e2c4, 0xe6d6b8, 0xcdb890, 0xb5622a]))); } deb.instanceColor.needsUpdate = true; };
+  const plumes = (a, b, vz, up) => { for (let i = a; i < b; i++) { const d = D[i]; if (!d.c0) d.c0 = new THREE.Color(), deb.getColorAt(i, d.c0), d.s0 = d.s; d.p.set(S.x + rand(-.25, .25), S.y + .35 + rand(-.15, .35), S.z - rand(.1, .9)); d.v.set(rand(-2.6, 2.6), rand(.8, up), vz * rand(.93, 1.12)); d.w = 1.8; d.k = .3; d.s = rand(.06, .13); deb.setColorAt(i, tc.set(pick([0xf0e2c4, 0xe6d6b8, 0xcdb890, 0xb5622a, 0x7d0d0c, 0x5e0808]))); } deb.instanceColor.needsUpdate = true; };
   const kill = v => { S.mode = 'over'; S.dead = 0; S.kv = S.k = 0; { const fr = v.z + v.L / 2; if (S.z > fr - 1.3 && S.y < .9) S.z = Math.max(S.z, fr + .55); } // vor die Front, damit man das Auto kommen sieht
-    const T = v.truck; S.spin = { x: rand(-11, -7), y: rand(-4, 4), z: rand(6, 11) * (R() < .5 ? -1 : 1) }; S.vx = (S.x - v.x) * 2.6 + rand(-1.5, 1.5); S.vy = T ? 4.9 : 6; S.vz = v.v * 1.07; S.kv = Math.sign(S.spin.z) * (T ? 11 : 8); S.hits = 0; burst(v, 1.2); v.brake = 8; for (const u of vs) if (u !== v && u.z < v.z && Math.abs(u.x - v.x) < u.w + v.w + .2) u.brake = 16; S.shake = T ? 2.6 : 2; snd.crash(T); S.rx = S.ry = S.rz = 0; plumes(0, 60, S.vz, 5.5); const m = Math.floor(S.run + S.bonus), nb = m > best; if (nb) { best = m; try { localStorage.setItem('huhn-best', best); } catch { } } $('om').textContent = `${m} m`; $('ob').textContent = nb ? 'Neuer Rekord' : `Rekord ${best} m`; };
+    const T = v.truck; S.spin = { x: rand(-11, -7), y: rand(-4, 4), z: rand(6, 11) * (R() < .5 ? -1 : 1) }; S.vx = (S.x - v.x) * 2.6 + rand(-1.5, 1.5); S.vy = T ? 4.9 : 6; S.vz = v.v * 1.07; S.kv = Math.sign(S.spin.z) * (T ? 11 : 8); S.hits = 0; burst(v, 1.2); v.brake = 8; for (const u of vs) if (u !== v && u.z < v.z && Math.abs(u.x - v.x) < u.w + v.w + .2) u.brake = 16; S.shake = T ? 2.6 : 2; snd.crash(T); gore.hit(S); S.rx = S.ry = S.rz = 0; plumes(0, 60, S.vz, 5.5); const m = Math.floor(S.run + S.bonus), nb = m > best; if (nb) { best = m; try { localStorage.setItem('huhn-best', best); } catch { } } $('om').textContent = `${m} m`; $('ob').textContent = nb ? 'Neuer Rekord' : `Rekord ${best} m`; };
 
   // ---------- Simulation
   const hitb = (v, x, y, z) => { for (const b of v.boxes) if (x + .11 > v.x + b[0] && x - .11 < v.x + b[1] && y + .46 > b[2] && y < b[3] && z + .2 > v.z + b[4] && z - .24 < v.z + b[5]) return true; return false; };
@@ -92,7 +93,7 @@ async function boot() {
       S.hunt -= dt; if ((S.camp > 2.6 || (S.edge > 3.2 && (S.x > 5 || S.x < -7.8))) && S.hunt <= 0) S.hunt = hunt() ? 3.2 : .5;
       S.fp = damp(S.fp, S.view ?? (S.run > 13 ? 1 : 0), 3.2, dt);
     } else if (S.mode === 'over') {
-      S.dead += dt; S.vz *= Math.exp(-.35 * dt); S.vy -= 9.8 * dt; S.x += S.vx * dt; S.y += S.vy * dt; S.z += S.vz * dt; if (S.y < 0) { if (S.vy < -1.5 && S.hits < 3) { const q = clamp(-S.vy / 6); S.hits++; S.shake = Math.max(S.shake, 1.9 * q); S.kv -= Math.sign(S.spin.z) * 7 * q; snd.thud(q); plumes(50 + S.hits * 10, 60 + S.hits * 10, S.vz * .8, 3); } S.y = 0; S.vy *= -.46; S.vz *= .6; S.vx *= .6; for (const k of 'xyz') S.spin[k] *= .5; } if (S.y < .02 && S.dead > .5) { const P = Math.PI; S.rx = damp(S.rx, Math.round(S.rx / P / 2) * P * 2, 9, dt); S.rz = damp(S.rz, (Math.floor(S.rz / P) + .5) * P, 9, dt); } // bleibt auf der Seite liegen
+      S.dead += dt; S.vz *= Math.exp(-.35 * dt); S.vy -= 9.8 * dt; S.x += S.vx * dt; S.y += S.vy * dt; S.z += S.vz * dt; if (S.y < 0) { if (S.vy < -1.5 && S.hits < 3) { const q = clamp(-S.vy / 6); S.hits++; S.shake = Math.max(S.shake, 1.9 * q); S.kv -= Math.sign(S.spin.z) * 7 * q; snd.thud(q); gore.bounce(S, q); plumes(50 + S.hits * 10, 60 + S.hits * 10, S.vz * .8, 3); } S.y = 0; S.vy *= -.46; S.vz *= .6; S.vx *= .6; for (const k of 'xyz') S.spin[k] *= .5; } if (S.y < .02 && S.dead > .5) { const P = Math.PI; S.rx = damp(S.rx, Math.round(S.rx / P / 2) * P * 2, 9, dt); S.rz = damp(S.rz, (Math.floor(S.rz / P) + .5) * P, 9, dt); } // bleibt auf der Seite liegen
       S.rx += S.spin.x * dt; S.ry += S.spin.y * dt; S.rz += S.spin.z * dt; F.uFade.value = smooth(1.75, 2.15, S.dead); if (S.dead > .9) $('over').hidden = false, $('hud').hidden = true; if (S.dead > .95 && !S.foc) S.foc = true, $('again').focus({ preventScroll: true });
     } else { S.ph += dt * 3.6 * 3.1; S.vz = -3.6; S.z += S.vz * dt; for (const L of lanes) if (L !== lanes[3]) { L.next -= (L.v + 3.6) * dt; if (L.next <= 0) { spawn(L, S.z - 420); L.next = rand(50, 110); } } S.x = -6.9; S.y = 0; }
     // Fahrzeuge
@@ -107,6 +108,7 @@ async function boot() {
     if (snd.near) snd.near.gain.value = nearest * nearest * .16;
     for (const v of far) { v.z -= v.v * dt; v.spin += v.v * dt; if (v.z < S.z - 430) v.z = S.z + rand(15, 60); if (v.z > S.z + 80) v.z -= 420; v.g.position.set(v.x, 0, v.z); v.g.updateMatrixWorld(); spray(v, dt, -1); }
     // Lose Teile
+    gore.step(dt, S.dead, S.mode === 'over');
     for (const d of D) { const w = S.wind; if (d.w > 0 || (w > .3 && R() < 1 - Math.pow(.84, dt * 60) && Math.abs(d.p.z - S.z) < 7)) { if (d.w <= 0) { d.k = 0; d.w = rand(.6, 1.6); d.v.set(rand(-1.5, 1.5), rand(.8, 2.6), rand(2, 7)); } d.w -= dt; d.v.y -= 2.6 * dt; d.v.multiplyScalar(Math.exp(-(d.k || 1.1) * dt)); d.p.addScaledVector(d.v, dt); d.r.x += dt * 7 * d.v.y; d.r.y += dt * 5; if (d.p.y < .012) { d.p.y = .012; d.w = 0; d.r.x = Math.PI / 2; d.r.y = rand(-.15, .15); } else d.w = Math.max(d.w, .02); } if (d.p.z > S.z + 5) { d.p.set(rand(-9, 7), .012, S.z - rand(18, 42)); d.w = 0; d.r.x = Math.PI / 2; } if (d.p.z < S.z - 60) d.p.z = S.z - rand(5, 40); }
     const lt = p => { let k = 0; for (const v of vs) { const d = p.z - v.z - v.L / 2; if (d > -1 && d < 24 && Math.abs(p.x - v.x) < 3) k += (1 - d / 24) * .8; } k = Math.min(k, 1.4); return [.13 + k * 1.1 + p.warm, .155 + k * .95 + p.warm * .7, .20 + k * .72 + p.warm * .4]; };
     { const B = puffs.mesh.material.uniforms.uBox.value, c = vs.filter(v => S.z - v.z < 60 + v.L).sort((a, b) => Math.abs(a.z - S.z) - Math.abs(b.z - S.z)); B.forEach((b, i) => c[i] ? b.set(c[i].x, c[i].z, c[i].w, c[i].L / 2) : b.set(0, 1e6, 0, 0)); }
