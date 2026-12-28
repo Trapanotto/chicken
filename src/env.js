@@ -3,31 +3,32 @@ import * as THREE from 'three';
 import { Builder, mats, canvasTex, sweepZ, makeNoise, lerp, clamp, smooth, rng, FONT, concreteMap } from './util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTex } from './road.js';
+import { snowy } from './tun.js';
 import { addRast, inRast, R0, R1 } from './rast.js';
 import { addTunnel, hillY, T0, T1 } from './tunnel.js';
 const N = makeNoise(31), r = rng(8), rr = (a, b) => a + (b - a) * r();
 export const FOG = new THREE.Color(.105, .135, .185);
 
-const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tN: { value: noiseTex }, uT: { value: 0 } },
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tN: { value: noiseTex }, uT: { value: 0 }, uW1: { value: new THREE.Vector4() }, uW2: { value: new THREE.Vector2() } },
   vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*viewMatrix*vec4(cameraPosition+position*900.,1.); gl_Position=p.xyww; }',
-  fragmentShader: `varying vec3 d; uniform sampler2D tN; uniform float uT;
+  fragmentShader: `varying vec3 d; uniform sampler2D tN; uniform float uT; uniform vec4 uW1; uniform vec2 uW2; // Nacht, Gewitter, Schnee, Morgenrot; Nebel, Blitz
   void main(){ vec3 n=normalize(d); float y=max(n.y,0.);
    vec3 c=mix(vec3(.37,.45,.56),vec3(.150,.295,.490),smoothstep(0.,.50,y)); c=mix(c,vec3(.085,.16,.31),smoothstep(.4,1.,y));
-   float az=atan(n.x,-n.z); float g=exp(-pow((az+.55)/.7,2.)); c+=g*exp(-y*11.)*vec3(.62,.30,.12)+g*exp(-y*3.)*vec3(.10,.05,.03);
+   float az=atan(n.x,-n.z); float g=exp(-pow((az+.55)/.7,2.)); c=mix(c,vec3(.36,.44,.62),uW1.w*.55*exp(-y*2.)); c+=uW1.w*(exp(-pow((az+.25)/1.0,2.))*(exp(-y*9.)*vec3(1.25,.52,.16)+exp(-y*2.6)*vec3(.42,.15,.15))); c+=g*exp(-y*11.)*vec3(.62,.30,.12)+g*exp(-y*3.)*vec3(.10,.05,.03);
    vec2 p=n.xz/(y+.13); p=mat2(.985,.17,-.17,.985)*p; vec2 p0=p*.12; p.y*=.24; vec2 q=p*.12+uT*.0009;
    float w=texture2D(tN,q*.6).g; float f=texture2D(tN,q+w*.13).r*.50+texture2D(tN,q*2.3-w*.1).g*.28+texture2D(tN,q*5.7).b*.10+texture2D(tN,p0*4.1+w*.05).r*.12;
-   float m=smoothstep(.480,.560,f); float th=smoothstep(.5,.78,f);
-   vec3 cl=mix(vec3(.170,.208,.270),vec3(.030,.043,.074),th); cl+=g*exp(-y*4.)*vec3(.17,.10,.075)*(1.-th);
+   float m=smoothstep(.480-.16*uW1.y-.12*uW1.z+.05*uW1.w,.560-.13*uW1.y,f); float th=smoothstep(.5,.78,f);
+   vec3 cl=mix(vec3(.170,.208,.270),vec3(.030,.043,.074),th); cl+=g*exp(-y*4.)*vec3(.17,.10,.075)*(1.-th); cl=mix(cl,cl*vec3(.50,.54,.60),uW1.y); cl+=uW1.w*exp(-y*2.2)*exp(-pow((az+.25)/1.2,2.))*vec3(.55,.20,.16)*(1.-.4*th);
    c=mix(c,cl,m*(.62+.34*texture2D(tN,vec2(p.x*.9,p.y*.10)).b)*smoothstep(.0,.10,y)); c=mix(c,vec3(.27,.33,.42)+g*vec3(.30,.13,.04),exp(-y*26.)*.8);
    if(n.y<0.) c=mix(c,vec3(.03,.035,.04),smoothstep(0.,-.12,n.y));
-   c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.76); c*=mix(1.08,.80,smoothstep(.1,.8,y)); gl_FragColor=vec4(c*vec3(.93,.95,.97),1.); }` });
+   c=mix(vec3(dot(c,vec3(.25,.6,.15))),c,.76); c*=mix(1.08,.80,smoothstep(.1,.8,y)); vec3 o=c*vec3(.93,.95,.97); o=mix(o,vec3(.27,.30,.35)*(.85+.25*y),max(uW2.x*.96,uW1.z*.80)); o*=1.-.22*uW1.y; float nt=uW1.x; o*=mix(vec3(1.),vec3(.085,.115,.20),nt); if(nt>.3&&n.y>.02){ vec2 sg=vec2(az,asin(n.y))*70.; vec2 si=floor(sg); float sh=fract(sin(dot(si,vec2(127.1,311.7)))*43758.5); float st=step(.962,sh)*smoothstep(.16,.0,length(fract(sg)-.5-.3*(vec2(fract(sh*57.),fract(sh*91.))-.5))); o+=st*(1.-m)*(1.-uW1.z)*(1.-uW1.y)*smoothstep(.3,.8,nt)*vec3(.55,.62,.75)*smoothstep(.03,.2,y); } o+=uW2.y*vec3(.34,.40,.55)*(.35+.9*m)*(1.-.4*y); gl_FragColor=vec4(o,1.); }` });
 export function makeSky(scene, renderer) {
   const g = new THREE.SphereGeometry(1, 48, 32), sky = new THREE.Mesh(g, skyMat); sky.frustumCulled = false; sky.renderOrder = -10;
   const s2 = new THREE.Scene(); s2.add(sky);
   { const M = (g, c, k = 1) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(...c).multiplyScalar(k), side: THREE.DoubleSide, fog: false })); s2.add(m); return m; }, on = (m, az, el, d) => { m.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, -Math.cos(az) * Math.cos(el) * d); m.lookAt(0, 0, 0); };
     const tl = new THREE.CylinderGeometry(60, 60, 9, 96, 1, true), p = tl.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) > 0 ? 3 + 5 * r() : -5); M(tl, [.012, .015, .017]); M(new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), [.022, .022, .024]).position.y = -2.2;
     for (let i = 0; i < 10; i++) on(M(new THREE.PlaneGeometry(1.7, 1.1), [1, .84, .62], 13), i / 10 * 6.283 + .2, rr(.12, .42), 40); for (const a of [-1.1, 1.3]) on(M(new THREE.PlaneGeometry(46, 2.6), [.55, .63, .78], 1.5), a, .62, 40); }
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s2, .01, .1, 2000).texture; scene.environmentIntensity = .54; scene.add(sky); return skyMat;
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s2, .01, .1, 2000).texture; scene.environmentIntensity = .54; sky.material = skyMat; scene.add(sky); return skyMat;
 }
 
 // ---------- Alpen: Höhenfeld-Ketten in der Ferne
@@ -83,7 +84,7 @@ const NEWJ = [[-.32, 0], [-.32, .08], [-.17, .33], [-.10, .95], [-.07, 1.0], [.0
 export const CH = 420; let bannerT;
 
 export function makeChunk(k) {
-  const G = new THREE.Group(), b = new Builder(), L = CH, glows = [], kt = k % 3 === 0, kr = k % 3 === 1, segs = kr ? [[0, -R0], [-R1, -CH]] : [[0, -CH]], inR = z => kr && inRast(z), inT = z => kt && z > T0 - 8 && z < T1 + 6; treeMats ||= [0, 1, 2].map(i => new THREE.MeshStandardMaterial({ map: treeTex(i), alphaTest: .3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0, color: new THREE.Color(2.3, 2.5, 2.6) }));
+  const G = new THREE.Group(), b = new Builder(), L = CH, glows = [], kt = k % 3 === 0, kr = k % 3 === 1, segs = kr ? [[0, -R0], [-R1, -CH]] : [[0, -CH]], inR = z => kr && inRast(z), inT = z => kt && z > T0 - 8 && z < T1 + 6; treeMats ||= [0, 1, 2].map(i => snowy(new THREE.MeshStandardMaterial({ map: treeTex(i), alphaTest: .3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0, color: new THREE.Color(2.3, 2.5, 2.6) }), .55));
   // Betonsockel + Leitplanke links, Mittelleitwand, Leitplanke rechts aussen
   for (const [za, zb] of segs) b.add(sweepZ([[-9.5, 0], [-9.5, .52], [-9.46, .56], [-9.14, .56], [-9.08, .52], [-9.0, .06], [-8.86, 0]], za, zb, 1.6, 40), 'concrete', { c: 0xc2beb6 });
   for (const [x, s] of [[-9.12, 1], [22.4, -1]]) for (const [za, zb] of s > 0 ? segs : [[0, -L]]) for (const y of [.60]) b.add(sweepZ((s > 0 ? [...PROF, ...PROF.slice(1).map(p => [p[0], p[1] + .31])] : [...PROF].reverse()).map(p => [x + p[0] * s * 1.3, y + p[1] * 1.15]), za, zb, 2, 60), 'zinc', { c: 0xb8b3a8 });
@@ -155,7 +156,7 @@ export function makeChunk(k) {
   G.add(b.group({ cast: false })); for (const o of G.children) { o.updateMatrix(); }
   G.userData.glows = glows; return G;
 }
-let gmat; function grass() { if (gmat) return gmat; const t = canvasTex(512, 512, (g, w) => { g.fillStyle = '#1a2212'; g.fillRect(0, 0, w, w); for (let i = 0; i < 26000; i++) { const k = r(); g.strokeStyle = k < .15 ? '#4b4826' : k < .5 ? '#26331a' : k < .8 ? '#1a2611' : '#34421f'; g.lineWidth = 1; const x = r() * w, y = r() * w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-3, 3), y - rr(3, 10)); g.stroke(); } }, { repeat: true }); t.repeat.set(60, 190); return gmat = new THREE.MeshStandardMaterial({ map: t, roughness: .8, bumpMap: t, bumpScale: 4 }); }
+let gmat; function grass() { if (gmat) return gmat; const t = canvasTex(512, 512, (g, w) => { g.fillStyle = '#1a2212'; g.fillRect(0, 0, w, w); for (let i = 0; i < 26000; i++) { const k = r(); g.strokeStyle = k < .15 ? '#4b4826' : k < .5 ? '#26331a' : k < .8 ? '#1a2611' : '#34421f'; g.lineWidth = 1; const x = r() * w, y = r() * w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-3, 3), y - rr(3, 10)); g.stroke(); } }, { repeat: true }); t.repeat.set(60, 190); return gmat = snowy(new THREE.MeshStandardMaterial({ map: t, roughness: .8, bumpMap: t, bumpScale: 4 }), .92); }
 
 // ---------- Zug auf der Bahnbrücke
 export function makeTrain() { const b = new Builder(); for (let c = 0; c < 6; c++) { const x = c * 25.4; b.rbox('paint', 24.8, 3.3, 2.8, .3, [x, 2.4, 0], c ? 0xd9d9d6 : 0xc4121a); b.box('dark', 24.4, .7, 2.6, [x, .55, 0], 0x0b0b0b); b.box('paint', 24.4, .3, 2.84, [x, 3.7, 0], 0xb8121a); for (let i = 0; i < 11; i++) if (c) b.box('glow', 1.5, .85, 2.86, [x - 10.6 + i * 2.12, 2.65, 0], 0xffd9a0, { k: 1.1 }); } return b.group({ cast: false }); }

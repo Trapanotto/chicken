@@ -1,6 +1,6 @@
 // Nasser Asphalt: Kornstruktur, Pfützen, Markierungen und planare Spiegelung
 import * as THREE from 'three';
-import { uTun } from './tun.js';
+import { uTun, uSnow } from './tun.js';
 import { dataTex, makeNoise, rng, canvasTex, clamp, smooth } from './util.js';
 
 const N = makeNoise(11);
@@ -34,13 +34,13 @@ export class Road {
   constructor(scene) {
     this.rt = new THREE.WebGLRenderTarget(960, 540, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cam = new THREE.PerspectiveCamera();
-    const U = this.uniforms = { tAsphalt: { value: asphaltTex() }, tNoise: { value: noiseTex }, tCrack: { value: crackTex() }, tRefl: { value: this.rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uReflH: { value: 540 }, uTime: { value: 0 }, uDn: { value: new THREE.Vector3(0, -1, 1.78) }, uTun, uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
+    const U = this.uniforms = { tAsphalt: { value: asphaltTex() }, tNoise: { value: noiseTex }, tCrack: { value: crackTex() }, tRefl: { value: this.rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uReflH: { value: 540 }, uTime: { value: 0 }, uDn: { value: new THREE.Vector3(0, -1, 1.78) }, uTun, uSnow, uLamp: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } };
     const m = this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, metalness: 0 });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; uniform sampler2D tAsphalt,tNoise,tCrack,tRefl; uniform mat4 uReflMat; uniform float uTime,uReflH; uniform vec4 uLamp[8]; uniform vec3 uDn; uniform vec2 uTun; float gTun;
+varying vec3 vW; uniform sampler2D tAsphalt,tNoise,tCrack,tRefl; uniform mat4 uReflMat; uniform float uTime,uReflH; uniform vec4 uLamp[8]; uniform vec3 uDn; uniform vec2 uTun; uniform float uSnow; float gTun,gSn;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
 vec2 rings(vec2 p,float t){vec2 o=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?3.1:4.7)+float(k)*7.3;vec2 c=floor(q);float h=h21(c+floor(t+h21(c)));float f=fract(t+h21(c));
@@ -69,7 +69,7 @@ mk=max(mk,step(abs(gx),.48)*step(abs(hz),1.0)*max(line(mod(hz,.42)-.21,.11,az),s
 float wear=smoothstep(.30,.52,n2.a*.5+n1.b*.35+hgt*.28);
 mk*=mix(.25,1.,wear);
 alb=mix(alb,vec3(.37,.365,.35)*(.60+.55*hgt),mk);
-diffuseColor.rgb=alb; gPud=pud;
+gSn=0.; if(uSnow>0.){ float ln=lx*sign(cx), sc_=(n2.r-.5)*1.1+(n3.g-.5)*.9+(texture2D(tNoise,wp/.83+.37).r-.5)*.55+(texture2D(tNoise,wp.yx/.21).g-.5)*.40*smoothstep(12.,3.,dist); gSn=uSnow*(1.-gTun)*smoothstep(.05,.42,sc_+(1.-rut)*.34+smoothstep(4.9,6.2,abs(cx))*.75*step(wp.x,7.)+smoothstep(-8.3,-9.,wp.x)*.6-.30+.42*(uSnow-1.)+smoothstep(10.,60.,dist)*.05); alb=mix(alb,vec3(.50,.54,.60)*(.72+.30*hgt),gSn); pud*=1.-gSn; mk*=1.-gSn; } diffuseColor.rgb=alb; gPud=pud;
 float gs=mix(1.,.45,mk)*mix(1.,.04,pud);
 vec2 g=((a1.xy-.5)*.31*(.55+.9*n2.b)+(a2.yx-.5)*.14+(a3.xy-.5)*.03+(a4.yx-.5)*.36*smoothstep(7.,1.,dist))*mix(1.15,.85,damp_)*gs*mix(.2,1.,smoothstep(16.,1.5,dist)); g+=(n2.rg-.5)*.05*(1.-pud);
 g-=sT.xy*sE*.80*sF*gs*(.4+sT.w);
@@ -77,7 +77,7 @@ g-=sT.xy*sE*.80*sF*gs*(.4+sT.w);
 if(dist<11.)g+=(1.-gTun)*rings(wp,uTime*1.1)*mix(.03,.060,pud)*smoothstep(11.,4.,dist);
 g+=pud*(texture2D(tNoise,wp/1.3+uTime*.03).rg-.5)*.012;
 gN=normalize(vec3(g.x*.66,1.,g.y*1.30));`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.40,.27,damp_),.09,pud);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(mix(.40,.27,damp_),.09,pud),.88,gSn);')
         .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz); {vec3 dx=dFdx(gN),dy=dFdy(gN); roughnessFactor=sqrt(roughnessFactor*roughnessFactor+min(.24,3.2*(dot(dx,dx)+dot(dy,dy))));}')
         .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance*=0.;\nfor(int i=0;i<8;i++){ vec4 q=uLamp[i]; if(q.w<=0.)continue; vec3 L_=q.xyz-vW; float d_=length(L_); if(d_>75.)continue; L_/=d_; float cn=smoothstep(.606,1.,dot(-L_,vec3(0.,-.036,.9994))); if(cn<=0.)continue; directLight.color=vec3(1.,.775,.503)*q.w*cn*getDistanceAttenuation(d_,75.,1.35); directLight.direction=(viewMatrix*vec4(L_,0.)).xyz; RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); }\nreflectedLight.directDiffuse*=1.35; reflectedLight.directSpecular*=mix(mix(.12,.50,smoothstep(.22,.80,damp_*.5+n2.g*.95-.16)),.20,gPud); reflectedLight.directSpecular=reflectedLight.directSpecular/(1.+dot(reflectedLight.directSpecular,vec3(.33))*1.7);')
         .replace('#include <opaque_fragment>', `
@@ -98,8 +98,8 @@ gN=normalize(vec3(g.x*.66,1.,g.y*1.30));`)
 #if NUM_SPOT_LIGHTS > 0
  for(int i=0;i<NUM_SPOT_LIGHTS;i++) if(spotLights[i].color.r>.01) fa+=fan(spotLights[i].position,e_,up_);
 #endif
- for(int i=0;i<8;i++) if(uLamp[i].w>0.) fa+=fan((viewMatrix*vec4(uLamp[i].xyz,1.)).xyz,e_,up_); fa=fa/(1.+fa*.35); float gk_=mix(a1.a,a4.a,.5); outgoingLight+=vec3(1.,.80,.55)*fa*.105*mix(.12+3.6*gk_*gk_,(.40+1.4*gk_)*clamp(.36-gN.z*3.6,.06,2.8),smoothstep(9.,2.5,dist)*(1.-pud))*(1.-pud*.50)*mix(.10,1.,sh)*(1.-.5*mk); }
- outgoingLight+=acc*fr*mix(mix(.46,.86,damp_)*mix(.80,1.,sh),mix(.85,1.,sh),pud)*mix(1.,.6,mk)*(1.-.5*clamp(crk+seam,0.,1.)); outgoingLight*=mix(.52,1.,sh);
+ for(int i=0;i<8;i++) if(uLamp[i].w>0.) fa+=fan((viewMatrix*vec4(uLamp[i].xyz,1.)).xyz,e_,up_); fa=fa/(1.+fa*.35); float gk_=mix(a1.a,a4.a,.5); outgoingLight+=vec3(1.,.80,.55)*fa*.105*mix(.12+3.6*gk_*gk_,(.40+1.4*gk_)*clamp(.36-gN.z*3.6,.06,2.8),smoothstep(9.,2.5,dist)*(1.-pud))*(1.-pud*.50)*mix(.10,1.,sh)*(1.-.5*mk)*(1.-.55*gSn); }
+ outgoingLight+=acc*fr*(1.-.90*gSn)*mix(mix(.46,.86,damp_)*mix(.80,1.,sh),mix(.85,1.,sh),pud)*mix(1.,.6,mk)*(1.-.5*clamp(crk+seam,0.,1.)); outgoingLight*=mix(.52,1.,sh);
  if(gTun>0.){ vec3 L=vec3(0.); float zc=(floor(vW.z/8.)+.5)*8., tx=vW.x<7.5?-1.12:15.6; for(int i=-1;i<=1;i++)for(int k=0;k<2;k++){ vec3 l=vec3(tx+(k==0?-3.6:3.6),6.05,zc+float(i)*8.)-vW; float d=length(l); L+=vec3(1.,.70,.38)*max(0.,dot(gN,l/d))/(1.+d*d*.09); } outgoingLight=mix(outgoingLight,outgoingLight*.72+alb*L*2.6*mix(.75,1.,sh),gTun); } }
 #include <opaque_fragment>`);
     };

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import { uDay, uSnow } from './tun.js';
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -81,13 +82,14 @@ const NG = makeNoise(63);
 const grimeTex = dataTex(256, (x, y) => { const u = x / 256, v = y / 256; return [NG.fbm(u, v, 5, 5), NG.fbm(u, v, 40, 3), smooth(.80, .93, NG.n(u * 60, v * 60, 60)), NG.fbm(u, .5, 30, 3)]; });
 export function grime(m, k = 1, top = 1.4) {
   m.customProgramCacheKey = () => `grime ${k} ${top}`;
-  m.onBeforeCompile = s => { s.uniforms.tGr = { value: grimeTex };
+  m.onBeforeCompile = s => { s.uniforms.tGr = { value: grimeTex }; s.uniforms.uDay = uDay; s.uniforms.uSnow = uSnow;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP=position; vON=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON; uniform sampler2D tGr; float gD; vec4 gG;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON; uniform sampler2D tGr; uniform float uDay,uSnow; float gD; vec4 gG;')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 vec2 gu=abs(vON.x)>.6?vOP.zy:(abs(vON.y)>.6?vOP.xz:vOP.xy); gG=texture2D(tGr,gu*.42); vec4 g2=texture2D(tGr,gu*1.9);
 gD=clamp((1.-smoothstep(.15,${top.toFixed(2)},vOP.y))*(.35+gG.r*1.1)+smoothstep(.52,.75,gG.r)*.22+gG.a*.12,0.,1.)*${k.toFixed(2)};
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.050,.041,.031)*(.7+g2.g*.6),gD*.82); roughnessFactor=mix(roughnessFactor,.62,gD*.8)*(.85+.3*g2.g);
+{ float sn=uSnow*smoothstep(.55,.85,vON.y+(gG.r-.5)*.3)*smoothstep(.25,.5,vOP.y+gG.g*.2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.64,.70),sn*.92); roughnessFactor=mix(roughnessFactor,.85,sn); }
 if(vOP.x<-8.7&&vOP.x>-9.6&&vOP.y<.6){ // Betonsockel: Wasserfahnen, feuchter Fuss, Fugen
  float st=texture2D(tGr,vec2(vOP.z*.31,.3)).g*.6+texture2D(tGr,vec2(vOP.z*.9,.7)).g*.4, ft=smoothstep(.02,.24,vOP.y+(gG.r-.5)*.25);
  diffuseColor.rgb*=1.-.5*smoothstep(.50,.66,st)*.7*smoothstep(.0,.5,vOP.y); diffuseColor.rgb*=mix(vec3(.34,.37,.32),vec3(1.),ft); roughnessFactor*=mix(.55,1.,ft);
@@ -103,14 +105,14 @@ if(vOP.x<-8.7&&vOP.x>-9.6&&vOP.y<.6){ // Betonsockel: Wasserfahnen, feuchter Fus
       .replace('#include <opaque_fragment>', `#ifdef USE_CLEARCOAT
 { vec3 V_=normalize(vViewPosition); vec3 oN=normal; { float b=gG.g; vec2 q=vec2(dFdx(b),dFdy(b)); oN=normalize(normal-vec3(q,0.)*.35); } float nv=clamp(dot(oN,V_),0.,1.), fz=pow(1.-nv,4.); vec3 rw=inverseTransformDirection(reflect(-V_,oN),viewMatrix); // Dämmerungshimmel im nassen Lack
  outgoingLight*=mix(.40,1.,smoothstep(.18,.85,vOP.y));
- vec3 sky=mix(vec3(.30,.33,.40),vec3(.09,.14,.24),smoothstep(.02,.55,rw.y))*smoothstep(-.03,.07,rw.y)+vec3(.030,.027,.024)*smoothstep(.02,-.10,rw.y);
+ vec3 sky=mix(vec3(.30,.33,.40),vec3(.09,.14,.24),smoothstep(.02,.55,rw.y))*smoothstep(-.03,.07,rw.y)+vec3(.030,.027,.024)*smoothstep(.02,-.10,rw.y); sky*=uDay;
  outgoingLight+=sky*(.040+.82*fz)*(1.-gD*.62);
- vec3 wn=inverseTransformDirection(normal,viewMatrix); outgoingLight+=(diffuseColor.rgb*.42+.010)*vec3(.12,.135,.17)*(1.-gD*.7)*(1.-abs(wn.y))*smoothstep(1.5,.1,vOP.y); } // Widerschein der nassen Strasse an den Flanken
+ vec3 wn=inverseTransformDirection(normal,viewMatrix); outgoingLight+=uDay*(diffuseColor.rgb*.42+.010)*vec3(.12,.135,.17)*(1.-gD*.7)*(1.-abs(wn.y))*smoothstep(1.5,.1,vOP.y); } // Widerschein der nassen Strasse an den Flanken
 #else
  float bz=vOP.z<-300.?vOP.z+210.:vOP.z; if(bz<-186.&&bz>-206.&&vOP.y>.2){ vec2 q=vec2(5.9,-194.8)-vec2(vOP.y,bz); // Lampenlicht unter der Brücke
   float xw=smoothstep(-16.,-9.,vOP.x)*smoothstep(30.,23.,vOP.x)*(1.-smoothstep(-191.,-186.,bz))*smoothstep(-206.,-201.,bz);
   outgoingLight+=diffuseColor.rgb*vec3(1.,.66,.36)*xw*(.12+.88*max(0.,dot(normalize(vec3(0.,q)),vON)))*2.2/(1.+dot(q,q)*.35); }
- if(vOP.x<-8.7&&vOP.x>-9.4&&vOP.y>.57&&vOP.y<1.5){ float up=smoothstep(.15,.85,vON.y), br=smoothstep(.34,.64,texture2D(tGr,vec2(vOP.z*.037,vOP.y*.21)).r); outgoingLight+=vec3(.235,.225,.215)*up*(.36+.62*br)+vec3(.9,.95,1.)*gG.b*.10*smoothstep(12.,2.,length(vViewPosition)); }
+ if(vOP.x<-8.7&&vOP.x>-9.4&&vOP.y>.57&&vOP.y<1.5){ float up=smoothstep(.15,.85,vON.y), br=smoothstep(.34,.64,texture2D(tGr,vec2(vOP.z*.037,vOP.y*.21)).r); outgoingLight+=uDay*vec3(.235,.225,.215)*up*(.36+.62*br)+vec3(.9,.95,1.)*gG.b*.10*smoothstep(12.,2.,length(vViewPosition)); }
  if(vOP.x>6.1&&vOP.x<6.96&&vOP.y<1.6&&vON.x<-.05){ float st=texture2D(tGr,vec2(vOP.z*.43,.3)).g, wt=smoothstep(.38,.72,st)*.35+smoothstep(.35,.0,vOP.y)*.6; outgoingLight*=mix(1.,.52,clamp(wt,0.,1.)); vec3 V_=normalize(vViewPosition), H_=normalize(V_+normalize((viewMatrix*vec4(-.75,.55,-.38,0.)).xyz)); float s_=pow(clamp(dot(normal,H_),0.,1.),34.); outgoingLight+=(vec3(.060,.064,.070)*(.35+wt)+vec3(1.,.8,.55)*gG.b*.09)*s_*exp(-length(vViewPosition)*.05); }
  if(vOP.x<-8.7&&vON.x>.05){ vec3 V_=normalize(vViewPosition), L_=normalize((viewMatrix*vec4(.93,.28,.24,0.)).xyz); // warmes Streiflicht auf der nassen Leitmauer links
   float r_=length(vViewPosition), a_=1.25*exp(-r_*.036)*smoothstep(-10.9,-9.2,vOP.x), s_=pow(clamp(dot(normal,normalize(L_+V_)),0.,1.),26.);

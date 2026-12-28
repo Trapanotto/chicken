@@ -13,7 +13,9 @@ export class Sound {
   cluck(p = 1) { this.tone('sawtooth', 520 * p, 330 * p, .07, .6, 0, 0, 1100); this.tone('sawtooth', 480 * p, 700 * p, .12, .55, 0, .13, 1300); }
   step() { this.noise(2600, 1500, .035, .16, 0, .004, 2); }
   bonus() { this.tone('triangle', 880, 890, .09, .3, 0, 0, 1000); this.tone('triangle', 1320, 1330, .16, .3, 0, .08, 1400); }
-  tunnel(k) { if (!this.x || Math.abs(k - (this.tk ?? 0)) < .01) return; this.tk = k; const t = this.x.currentTime; this.hall.gain.setTargetAtTime(k * .9, t, .12); this.rain.gain.setTargetAtTime(.022 * (1 - k), t, .2); this.low.gain.setTargetAtTime(.12 + k * .16, t, .2); }
+  thunder(k = 0) { const v = 1 - .6 * k; this.noise(160, 42, 3.4, 4.5 * v, .2, .05, .5); this.noise(420, 70, 1.3, 2.2 * v, -.2, .01, .6); this.noise(110, 34, 4.2, 3.2 * v, 0, .5, .5, .5); }
+  wet(k) { if (!this.x || Math.abs(k - (this.wk ?? 1)) < .02) return; this.wk = k; this.rain.gain.setTargetAtTime(.022 * k * (1 - (this.tk || 0)), this.x.currentTime, .4); }
+  tunnel(k) { if (!this.x || Math.abs(k - (this.tk ?? 0)) < .01) return; this.tk = k; const t = this.x.currentTime; this.hall.gain.setTargetAtTime(k * .9, t, .12); this.rain.gain.setTargetAtTime(.022 * (this.wk ?? 1) * (1 - k), t, .2); this.low.gain.setTargetAtTime(.12 + k * .16, t, .2); }
   bump() { this.noise(240, 90, .16, 1.6, 0, .003, .9); this.tone('triangle', 210, 120, .12, .5, 0, 0, 240); }
   goal() { [660, 880, 1320].forEach((f, i) => this.tone('triangle', f, f * 1.005, i === 2 ? .42 : .13, .34, 0, i * .12, f * 1.3)); this.cluck(1.15); }
   thud(k) { this.noise(170, 38, .32, 4.5 * k, 0, .003, .6); this.noise(1500, 300, .12, .8 * k, 0, .003); }
