@@ -12,7 +12,7 @@ export class Stau {
   get base() { return -this.lap * LAP; }
   form() { const { vs, lanes, spawn, free } = this.g, z0 = this.base - J0, z1 = this.base - J1;
     for (let i = vs.length - 1; i >= 0; i--) if (vs[i].z - vs[i].L / 2 < z0 + 6) { free(vs[i]); vs.splice(i, 1); }
-    for (const L of lanes) { let z = z0 - rand(0, 3); while (z > z1) z = this.add(L, z) - rand(2.3, 4.6); } this.on = true; }
+    for (const L of lanes) { let z = z0 - rand(0, 3); while (z > z1) z = this.add(L, z) - rand(2.3, 4.6); } this.on = true; this.nf = 0; }
   add(L, front) { const v = this.g.spawn({ x: L.x, v: 0, m: KINDS }, front, true); v.lane = L; v.x = L.x + rand(-.16, .16) * (v.truck ? .4 : 1); v.z = front - v.L / 2; v.v = 0; v.jam = true; v.gap0 = rand(2.3, 4.2); return v.z - v.L / 2; }
   // Darf normaler Verkehr aus der Ferne nachkommen?
   open(S) { const p = this.at(S); return !(this.on && p < J1 - 60); }
@@ -31,7 +31,8 @@ export class Stau {
     this.rel -= dt; if (this.rel <= 0 && D > 46) { const c = lanes.filter((L, i) => i !== this.shut && L.head?.jam && Math.abs(L.head.z + L.head.L / 2 - z0) < 2.5), L = c.length && pick(c); if (L) { L.head.jam = false; L.head.go = true; L.head.vt = L.v; this.rel = rand(.65, 1.15); } else this.rel = .15; }
     for (const v of vs) if (v.go) { v.v = Math.min(v.vt, v.v + (v.truck ? 3.6 : 4.6) * dt); if (v.v >= v.vt) v.go = false; }
     // Töffs schlängeln sich zwischen den Kolonnen durch
-    this.filt -= dt; if (this.filt <= 0 && D < 14 && p < J1 - 40) { this.filt = rand(2.5, 4.1); const near = GAPS.reduce((a, x) => Math.abs(x - S.x) < Math.abs(a - S.x) ? x : a), x = R() < .68 ? near : pick(GAPS), m = spawn({ x, v: 10.5, m: ['moto'] }, Math.max(z1 - 6, S.z - 95)); m.x = x; m.filt = true; }
+    this.filt -= dt; if (this.filt <= 0 && D < 14 && p < J1 - 40) { this.filt = rand(2.5, 4.1); const near = GAPS.reduce((a, x) => Math.abs(x - S.x) < Math.abs(a - S.x) ? x : a), x = this.nf++ ? (R() < .68 ? near : pick(GAPS)) : pick(GAPS.filter(g => g !== near)), m = spawn({ x, v: 10.5, m: ['moto'] }, Math.max(z1 - 6, S.z - 95)); m.x = x; m.filt = true; }
+    for (const v of vs) if (v.filt && !v.warn && S.z - v.z < 42) { v.warn = true; if (S.z > v.z) snd.horn(v, clamp((v.x - S.x) / 6, -.9, .9)); }
     this.horn -= dt; if (this.horn <= 0 && D < 60 && p < J1) { this.horn = rand(1.6, 5); const v = pick(vs); if (v?.jam) snd.horn(v, clamp((v.x - S.x) / 6, -.9, .9)); }
   }
 }
