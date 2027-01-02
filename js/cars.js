@@ -1,10 +1,11 @@
+import {wheelDetail,finishCar,finishSpecial} from './detail.js';
 // Fahrzeuge: weich gerundete Körper aus Querschnitten, Details werden auf die Oberfläche projiziert. Front zeigt nach +z.
 import {special,postDetails} from './fleet.js';
 import { Builder, M, K } from './gl.js';
 import { uv } from './atlas.js';
 import { lerp } from './util.js';
 const PAINT = M([1, 1, 1], .26, { k: K.PAINT }), GLASS = M([.012, .015, .02], .05, { k: K.GLASS }), DARK = M(0x16171a, .55), TRIM = M(0x0c0d0f, .35), CHROME = M(0xc9ced4, .22, { m: 1 }), RUBBER = M(0x1b1b1d, .9), WELL = M(0x040405, 1), GREY = M(0x6b6e72, .6), WHITE = M(0xe4e4e0, .4);
-const BEAM = M([1, .93, .78], .3, { e: 12, k: K.LAMP }), DRL = M([.86, .93, 1], .3, { e: 6, k: K.LAMP }), TAIL = M([1, .05, .03], .3, { e: 3, k: K.TAIL }), AMBER = M([1, .42, .05], .3, { e: 4, k: K.LAMP }), LENS = M([.05, .055, .065], .08, { k: K.GLASS }), SIGN = M([1, 1, 1], .4, { k: K.SIGN }), LIT = M([1, 1, 1], .4, { k: K.SIGN, e: 1.6 });
+const BEAM = M([1, .93, .78], .3, { e: 8, k: K.LAMP }), DRL = M([.86, .93, 1], .3, { e: 4, k: K.LAMP }), TAIL = M([1, .05, .03], .3, { e: 3, k: K.TAIL }), AMBER = M([1, .42, .05], .3, { e: 4, k: K.LAMP }), LENS = M([.05, .055, .065], .08, { k: K.GLASS }), SIGN = M([1, 1, 1], .4, { k: K.SIGN }), LIT = M([1, 1, 1], .4, { k: K.SIGN, e: 1.6 });
 
 // Zwischenpunkte entlang beider Richtungen (Catmull-Rom)
 const cr = (a, b, c, d, t) => a.map((_, k) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
@@ -52,14 +53,14 @@ const SPEC = {
   suv: { L: 4.7, w: .96, belt: 1.06, hf: .90, hood: 1.09, roof: 1.68, zc: 1.05, rs: .35, re: -1.85, rb: -2.25, ax: [1.43, -1.35], r: .39 },
   van: { L: 5.4, w: 1.0, belt: 1.20, hf: .92, hood: 1.20, roof: 2.34, zc: 1.95, rs: 1.05, re: -2.6, rb: -2.66, ax: [1.8, -1.55], r: .35, panel: 1 },
 };
-function carMesh(b, s, fine) {
+function carMesh(b, s, fine, plate) {
   const { L, w, belt, hf, hood, roof, zc, rs, re, rb, ax, r } = s, F = L / 2, dk = s.deck ? .03 : 0;
   const st = [[F, .70, .36, hf - .22, hf - .20], [F - .02, .80, .27, hf - .15, hf - .12], [F - .07, .88, .22, hf - .07, hf - .03], [F - .18, .945, .19, hf - .015, hf + .03], [F - .42, .985, .18, hf + .02, hf + .08], [lerp(F, zc, .6), 1, .18, lerp(hf, belt, .6), lerp(hf, hood, .72) + .03], [zc, 1, .18, belt - .02, hood + .01], [0, 1, .18, belt, belt + .01], [-F + .75, 1, .18, belt + .02 + dk, belt + .04 + dk], [-F + .3, .985, .19, belt + .02 + dk, belt + .04 + dk], [-F + .08, .94, .22, belt - .02 + dk, belt + .02 + dk], [-F + .02, .87, .27, belt - .10, belt - .06], [-F, .78, .36, belt - .22, belt - .18]];
   let rings = st.map(([z, k, yb, ys, yt]) => { const h = k * w, H = ys - yb, p = [[0, yb], [h * .82, yb], [h * .965, yb + .05], [h, yb + H * .34], [h * .985, yb + H * .52], [h, yb + H * .72], [h * .985, ys - .05], [h * .925, ys], [h * .6, lerp(ys, yt, .72)], [h * .3, lerp(ys, yt, .95)], [0, yt]]; return [...p.map(q => [q[0], q[1], z]), ...p.slice(1, -1).reverse().map(q => [-q[0], q[1], z])]; });
   if (fine) rings = refineRings(rings, 2);
   const body = [b.loft([collapse(rings[0]), ...rings, collapse(rings.at(-1))], PAINT, { closed: true })];
   // Kabine: Glas mit lackierten Holmen und Dach
-  const hb = w * .90, ht = w * .74, G = [[zc, 0], [rs, 1], [rs - .3, 1.02], [-.12, 1.03], [-.20, 1.03], ...(s.re < -1.4 ? [[-1.02, 1.02], [-1.10, 1.02]] : []), [re, .98], [rb, 0]], roofH = roof - belt;
+  const hb = w * .90, ht = w * .74, G = [[zc, 0], [rs, 1], [lerp(rs,-.12,.5), 1.02], [-.12, 1.03], [-.20, 1.03], ...(s.re < -1.4 ? [[-1.02, 1.02], [-1.10, 1.02]] : []), [re, .98], [rb, 0]], roofH = roof - belt;
   const gr = G.map(([z, k]) => { const y = belt - .02 + roofH * k, e = k ? 0 : 1, bb = belt - .03, pt = [[hb, bb], [lerp(lerp(hb, ht, .45) + .02, hb * .985, e), lerp(bb, y, .5)], [lerp(ht + .035, hb * .95, e), y - .085 * (1 - e)], [lerp(ht - .05, hb * .87, e), y - .012 * (1 - e)], [lerp(ht * .5, hb * .45, e), y + .012], [0, y + .022]]; return [...pt.map(q => [q[0], q[1], z]), ...pt.slice(0, -1).reverse().map(q => [-q[0], q[1], z])]; });
   const last = G.length - 2; b.loft(gr, (i, j) => { const q = j < 5 ? j : 9 - j; if (i === 0 || i === last) return q >= 3 ? (i && s.panel ? PAINT : GLASS) : q === 2 ? PAINT : TRIM; if (q >= 2) return s.electric && q>=3 ? GLASS : PAINT; if (s.panel && i > 2) return PAINT; return i === 3 || (last > 6 && i === 5) ? TRIM : GLASS; });
   if (s.police) {
@@ -86,8 +87,18 @@ function carMesh(b, s, fine) {
   const Z = (d, f, nu, nv, m, off, t) => patch(b, body, 2, d, f, nu, nv, m, off, t), X = (d, f, nu, nv, m, off) => patch(b, body, 0, d, f, nu, nv, m, off);
   // Front
   const y1 = hf - .045, y0 = hf - .20;
-  if (!s.electric) {   Z(1, (u, v) => [lerp(-.40, .40, u) * w * lerp(.86, 1, v), lerp(y0 - .02, y1 - .03, v)], 4, 2, TRIM); if (fine) for (let i = 0; i < 4; i++) Z(1, rect(-.36 * w, .36 * w, y0 + i * .03, y0 + i * .03 + .007), 4, 1, CHROME, .011); } else { Z(1,rect(-.055,.055,.58,.597),2,1,CHROME,.01); Z(1,rect(-.009,.009,.526,.58),1,1,CHROME,.01); }
-  Z(1, (u, v) => [lerp(-.66, .66, u) * w * lerp(1, .92, v), lerp(.25, .37, v)], 4, 1, TRIM); Z(1, rect(-.26, .26, .405, .505), 2, 1, SIGN, .02, uv.plate);
+  if (!s.electric) {   Z(1, (u, v) => [lerp(-.40, .40, u) * w * lerp(.86, 1, v), lerp(y0 - .02, y1 - .03, v)], 4, 2, TRIM); if (fine) {
+    if (s.deck) {
+      for(let i=-8;i<=8;i++) Z(1,rect(i*.038-.005,i*.038+.005,y0-.012,y1-.036),1,2,CHROME,.012);
+    } else {
+      const count = roof>1.6 ? 2 : 4;
+      for(let i=0;i<count;i++) {
+        const y=y0+i*.12/count;
+        Z(1,rect(-.36*w,.36*w,y,y+.032/count),6,1,CHROME,.011);
+      }
+    }
+  } } else { Z(1,rect(-.055,.055,.58,.597),2,1,CHROME,.01); Z(1,rect(-.009,.009,.526,.58),1,1,CHROME,.01); }
+  Z(1, (u, v) => [lerp(-.66, .66, u) * w * lerp(1, .92, v), lerp(.25, .37, v)], 8, 4, TRIM,.009); Z(1, rect(-.26, .26, .405, .505), 2, 1, SIGN, .02, plate);
   for (const x of [-1, 1]) {
     const lamp = (a0, a1, b0, b1) => (u, v) => { const k = lerp(a0, a1, u); return [x * w * lerp(.42, .85, k), lerp(y0 + .02 + k * (s.electric?.092:.025), y1 - .02 + k * (s.electric?.07:.02), lerp(b0, b1, v))]; };
     Z(1, lamp(0, 1, 0, 1), 5, 2, LENS, .008); Z(1, lamp(.10, .34, .30, .84), 2, 2, BEAM, .016); Z(1, lamp(.44, .68, .30, .84), 2, 2, BEAM, .016); Z(1, lamp(.03, .97, .02, .14), 5, 1, DRL, .016); Z(1, rect(x * w * .55, x * w * .72, .27, .33), 2, 1, LENS, .012);
@@ -97,7 +108,8 @@ function carMesh(b, s, fine) {
     if (fine) { X(x, rect(-F + .5, F - .5, .19, .25), 6, 1, TRIM, .004); for (const z of [zc - .12, -.16, ...(s.deck || !s.panel ? [-1.06] : [])]) X(x, rect(z - .006, z + .006, .27, belt - .05), 1, 4, WELL, .004); for (const z of [.02, -.92]) X(x, rect(z - .09, z + .09, belt - .15, belt - .125), 1, 1, CHROME, .012); }
     b.ball(x * (w + .09), belt + .12, zc - .42, .10, .065, .06, PAINT, 8, 5); b.box(x * (w + .01), belt + .06, zc - .42, .12, .03, .05, TRIM); b.quad([x * (w + .02), belt + .08, zc - .485], [x * (w + .16), belt + .08, zc - .485], [x * (w + .16), belt + .16, zc - .485], [x * (w + .02), belt + .16, zc - .485], GLASS);
   }
-  Z(-1, rect(.26, -.26, belt - .42, belt - .32), 2, 1, SIGN, .014, uv.plate); Z(-1, rect(-.7 * w, .7 * w, .25, .36), 4, 1, TRIM);
+  if(fine) finishCar(b,s,Z,X,rect);
+  Z(-1, rect(.26, -.26, belt - .42, belt - .32), 2, 1, SIGN, .014, plate); Z(-1, rect(-.7 * w, .7 * w, .25, .36), 4, 1, TRIM);
 }
 
 function lkwMesh(b, fine) {
@@ -107,7 +119,7 @@ function lkwMesh(b, fine) {
   b.box(0, .72, F - 4.2, 1.1, .3, 6.6, DARK); b.box(0, .62, F - 1.3, 2.3, .5, 1.9, DARK); for (const x of [-1, 1]) { b.box(x * 1.0, .72, F - 3.3, .42, .62, 1.0, GREY); }
   Z((u, v) => [lerp(-1.13, 1.13, u), lerp(1.98, 3.0, v)], 8, 2, GLASS, .01); b.box(0, 3.08, F + .1, 2.3, .16, .3, TRIM); Z(rect(-.92, .92, .92, 1.86), 6, 2, TRIM, .01);
   for (let i = 0; i < (fine ? 6 : 3); i++) { const y = 1.02 + i * (fine ? .14 : .28); b.box(0, y, F + .02, 1.74, .035, .05, fine ? GREY : DARK); } b.ball(0, 1.74, F + .03, .11, .11, .03, CHROME, 10, 5);
-  rbox(b, 0, .58, F - .12, 2.5, .52, .5, .08, PAINT, 2); b.box(0, .5, F + .135, 1.2, .22, .02, TRIM); b.quad([-.26, .62, F + .15], [.26, .62, F + .15], [.26, .73, F + .15], [-.26, .73, F + .15], SIGN, uv.plate);
+  rbox(b, 0, .58, F - .12, 2.5, .52, .5, .08, PAINT, 2); b.box(0, .5, F + .135, 1.2, .22, .02, TRIM); b.quad([-.26, .62, F + .15], [.26, .62, F + .15], [.26, .73, F + .15], [-.26, .73, F + .15], SIGN, uv.plate_lkw);
   for (const x of [-1, 1]) {
     b.box(x * .97, .66, F + .13, .46, .22, .03, LENS); b.box(x * .88, .67, F + .15, .15, .13, .02, BEAM); b.box(x * 1.07, .67, F + .15, .13, .12, .02, BEAM); b.box(x * .97, .765, F + .15, .44, .025, .02, DRL); b.box(x * 1.12, 1.0, F + .01, .10, .05, .04, AMBER); b.box(x * .9, 3.62, F - .5, .16, .06, .1, AMBER);
     b.box(x * 1.42, 2.36, F - .22, .20, .72, .10, TRIM); b.box(x * 1.42, 1.80, F - .22, .20, .26, .10, TRIM); b.box(x * 1.32, 2.76, F - .22, .3, .04, .05, TRIM);
@@ -123,7 +135,7 @@ function lkwMesh(b, fine) {
 
 function busMesh(b, fine) {
   const F = 6.1, n = fine ? 3 : 2, S = [rbox(b, 0, 1.78, 0, 2.5, 2.9, 12.2, .2, PAINT, n, .3)], Z = (d, f, nu, nv, m, off, t) => patch(b, S, 2, d, f, nu, nv, m, off, t), X = (d, f, nu, nv, m, off) => patch(b, S, 0, d, f, nu, nv, m, off);
-  Z(1, rect(-1.14, 1.14, 1.22, 2.72), 8, 3, GLASS, .01);  Z(1, rect(-1.1, 1.1, .42, .62), 6, 1, TRIM, .008); Z(1, rect(-.26, .26, .66, .77), 1, 1, SIGN, .03, uv.plate); b.ball(0, 1.02, F + .01, .1, .1, .03, CHROME, 8, 5);
+  Z(1, rect(-1.14, 1.14, 1.22, 2.72), 8, 3, GLASS, .01);  Z(1, rect(-1.1, 1.1, .42, .62), 6, 1, TRIM, .008); Z(1, rect(-.26, .26, .66, .77), 1, 1, SIGN, .03, uv.plate_bus); b.ball(0, 1.02, F + .01, .1, .1, .03, CHROME, 8, 5);
   for (const x of [-1, 1]) {
     Z(1, (u, v) => [x * lerp(.68, 1.17, u), lerp(.75, .98, v)], 3, 1, LENS, .012); Z(1, rect(x * .76, x * .90, .80, .93), 1, 1, BEAM, .022); Z(1, rect(x * .97, x * 1.10, .80, .93), 1, 1, BEAM, .022); Z(1, rect(x * .68, x * 1.16, .985, 1.01), 3, 1, DRL, .02);
     X(x, rect(-F + .3, F - .4, 1.62, 2.72), 10, 1, GLASS, .008); if (fine) for (let i = 0; i < 6; i++) X(x, rect(-F + 1.8 + i * 1.65, -F + 1.86 + i * 1.65, 1.62, 2.72), 1, 1, TRIM, .014); X(x, rect(-F + .3, F - .3, .4, .5), 4, 1, TRIM, .008);
@@ -140,8 +152,8 @@ function motoMesh(b, fine) {
   T([[0, 1.20, .30, .12, .10], [0, 1.24, .20, .23, .16], [0, 1.18, 0, .24, .19], [0, 1.02, -.25, .19, .17], [0, .92, -.42, .17, .13]], SUIT); b.ball(0, 1.47, .30, .135, .15, .16, PAINT, 12, 8); b.ball(0, 1.48, .345, .118, .07, .125, GLASS, 10, 6);
   for (const x of [-1, 1]) { b.cyl([x * .22, 1.28, .2], [x * .31, 1.08, .42], .065, .055, 7, SUIT, false); b.cyl([x * .31, 1.08, .42], [x * .28, 1.04, .66], .055, .045, 7, SUIT); b.cyl([x * .14, .92, -.3], [x * .26, .82, .12], .09, .075, 7, SUIT, false); b.cyl([x * .26, .82, .12], [x * .22, .42, -.2], .075, .055, 7, SUIT); b.box(x * .22, .38, -.12, .09, .09, .26, SUIT); b.cyl([x * .11, .95, .70], [x * .09, .31, .84], .03, .03, 6, CHROME); b.box(x * .34, 1.24, .62, .12, .08, .03, TRIM); b.cyl([x * .13, .42, -.1], [x * .15, .56, -.8], .035, .055, 7, CHROME); }
 }
-function wheelMesh(b, fine) { // Radius 1, Breite 1, Aussenseite +x
-  const n = fine ? 22 : 12, R = [[-.5, .9], [-.42, 1], [.36, 1], [.5, .93], [.5, .72]].map(([x, r]) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832; return [x, Math.cos(a) * r, Math.sin(a) * r]; })); b.loft(R, RUBBER, { closed: true });
+function wheelMesh(b) { // Radius 1, Breite 1, Aussenseite +x
+  const n = 12, R = [[-.5, .9], [-.42, 1], [.36, 1], [.5, .93], [.5, .72]].map(([x, r]) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832; return [x, Math.cos(a) * r, Math.sin(a) * r]; })); b.loft(R, RUBBER, { closed: true });
   const RIM = M(0xa8adb3, .3, { m: .9 }), c = b.v(.28, 0, 0, 1, 0, 0, TRIM); for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; b.v(.28, Math.cos(a) * .72, Math.sin(a) * .72, 1, 0, 0, TRIM); if (i) b.i.push(c, c + i, c + i + 1); }
   const lip = [[.5, .72], [.44, .64]].map(([x, r]) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832; return [x, Math.cos(a) * r, Math.sin(a) * r]; })); b.loft(lip, RIM, { closed: true });
   for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832, d = [Math.cos(a), Math.sin(a)], q = [-d[1], d[0]], P = (r, w) => [.44, d[0] * r + q[0] * w, d[1] * r + q[1] * w]; b.quad(P(.05, -.13), P(.05, .13), P(.7, .08), P(.7, -.08), RIM); }
@@ -160,7 +172,7 @@ function ambulance(b,fine){
   b.box(0,1.22,2.84,1.91,.13,.39,red);
   b.box(0,.835,3.095,1.11,.44,.06,TRIM);
   b.box(0,.405,3.074,1.98,.182,.099,DARK);
-  b.quad([-.255,.39,3.14],[.255,.39,3.14],[.255,.504,3.14],[-.255,.504,3.14],SIGN,uv.plate);
+  b.quad([-.255,.39,3.14],[.255,.39,3.14],[.255,.504,3.14],[-.255,.504,3.14],SIGN,uv.plate_ambulanz);
   for(let i=0;i<4;i++) b.box(0,.68+i*.097,3.133,1.04,.014,.01,CHROME);
   b.quad([-.71,2.508,1.19],[.71,2.508,1.19],[.71,2.769,1.19],[-.71,2.769,1.19],LIT,uv.ambulance);
   b.box(0,2.825,1.14,1.34,.092,.05,red);
@@ -201,7 +213,9 @@ function ambulance(b,fine){
 
 SPEC.polizei={...SPEC.kombi,police:true};
 export function makeCars(gl, tick) {
-  const o = {}; for (const k of [...Object.keys(PARTS),'wheel']) o[k] = [1, 0].map(f => { const b = new Builder(); k==='ambulanz' ? ambulance(b,f) : special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : wheelMesh(b, f); return b.mesh(gl).instanced(k === 'wheel' ? (f ? 160 : 320) : 40); });
+  const o = {}; for (const k of [...Object.keys(PARTS),'wheel','classic','dark','heavy']) o[k] = [1, 0].map(f => { const b = new Builder(); k==='ambulanz' ? ambulance(b,f) : special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f, uv["plate_"+k]) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : f ? wheelDetail(b,k) : wheelMesh(b);
+    if (f && PARTS[k] && !SPEC[k]) finishSpecial(b,k);
+    return b.mesh(gl).instanced(PARTS[k] ? 48 : (f ? 256 : 384)); });
   return o;
 }
 // Räder [x, Höhe, z, Breite] und Leuchten [x, y, z, Grösse] für Darstellung und Licht

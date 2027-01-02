@@ -82,6 +82,16 @@ void main(){vec3 C=vC.rgb*vC.rgb,P=vP,V=uCam-P;float D=length(V);V/=D;vec3 N=nor
  for(int i=0;i<NL;i++){if(uL[i].w<=0.)continue;vec3 l;float b=beam(uL[i],P,l);if(b<.002)continue;L+=vec3(1.,.90,.74)*b*(max(dot(N,l),0.)*.8+(k==6||uFP>0?.12:0.));S+=vec3(1.,.90,.74)*b*pow(max(dot(R,l),0.),gl)*(1.-rough)*2.;}
  float f5=pow(1.-nv,5.);float F0=k==1?.055:k==10?.07:.04;vec3 F=mix(vec3(F0),C,metal)+(1.-F0)*f5*(1.-rough*.85);
  vec3 E=env(R,P,rough,tun,gal)*(1.-rough*.5);
+#ifdef HDR
+ if((k==1||k==10)&&D<42.){
+   float closeUp=open*(1.-smoothstep(12.,42.,D));
+   float ridge=.09+.23*textureLod(tN,R.xz*.37+P.xz*.003,2.).r;
+   float band=smoothstep(-.06,.055,R.y)*(1.-smoothstep(ridge-.04,ridge+.04,R.y));
+   E*=1.-closeUp*.56*band;
+   E+=uAmb*closeUp*.26*smoothstep(.01,.09,R.y)*(1.-smoothstep(.09,.15,R.y));
+   if(k==10)L*=1.-.28*closeUp;
+ }
+#endif
  if(k==1)E*=.35+.65*smoothstep(.1,.7,P.y);
  vec3 c=C*(1.-metal)*L*(1.-F0)+E*F*mix(1.,.35,step(.7,rough))+S*mix(vec3(k==1||k==10?.5:.16),C,metal)+em;
  if(uFP>0)c+=C*uSunC*pow(1.-nv,3.)*.25*open;

@@ -28,7 +28,7 @@ function circle(b, x, y, z, r, m, n = 14) {
     line(b, p(j), p(j + 1), 0.013, m);
   }
 }
-function plate(b, z, y, w = 0.38) {
+function plate(b, key, z, y, w = 0.38) {
   const s = Math.sign(z),
     h = w * 0.115;
   b.quad(
@@ -37,7 +37,7 @@ function plate(b, z, y, w = 0.38) {
     [(s * w) / 2, y + h, z],
     [(-s * w) / 2, y + h, z],
     sign,
-    uv.plate,
+    uv["plate_" + key],
   );
 }
 function lamp(b, x, y, z, r) {
@@ -46,7 +46,7 @@ function lamp(b, x, y, z, r) {
 }
 // Horizontale, abgerundete Querschnitte mit vier frei wählbaren Fensterholmen.
 function shell(b, rows, materials, fine) {
-  const n = fine ? 24 : 12;
+  const n = fine ? 40 : 12;
   const shape = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.36);
   const rings = rows.map(([y, w, back, front]) =>
     Array.from({ length: n }, (_, i) => {
@@ -132,12 +132,11 @@ function microlino(b, fine) {
     lamp(b, s * 0.713, 0.91, 0.88, 0.076);
     line(b, [s * 0.708, 0.91, -0.04], [s * 0.635, 1.36, -0.04], 0.012, chrome);
     b.ball(s * 0.626, 0.385, 0.79, 0.126, 0.214, 0.324, navy, 10, 5);
-    b.ball(s * 0.71, 0.255, 0.79, 0.022, 0.156, 0.156, cream, 10, 5);
   }
   b.box(0, 0.679, 1.231, 1.02, 0.037, 0.034, white);
   b.box(0, 0.577, -1.224, 1.06, 0.047, 0.05, tail);
-  plate(b, 1.26, 0.41, 0.32);
-  plate(b, -1.254, 0.4, 0.27);
+  plate(b, 'microlino', 1.26, 0.41, 0.32);
+  plate(b, 'microlino', -1.254, 0.4, 0.27);
 }
 function charleston(b, fine) {
   shell(
@@ -209,7 +208,7 @@ function charleston(b, fine) {
     for (let i = 0; i < 12; i++) line(b, trim(i), trim(i + 1), 0.012, cream);
     b.box(s * 0.55, 0.58, -1.751, 0.12, 0.13, 0.04, tail);
   }
-  plate(b, 1.953, 0.31, 0.305);
+  plate(b, 'charleston', 1.953, 0.31, 0.305);
 }
 function t2(b, fine) {
   shell(
@@ -245,7 +244,7 @@ function t2(b, fine) {
     b.box(s * 0.951, 1.29, 1.582, 0.14, 0.19, 0.074, chrome);
     b.box(s * 0.677, 0.72, -2.17, 0.143, 0.27, 0.065, tail);
   }
-  plate(b, 2.3, 0.316);
+  plate(b, 't2', 2.3, 0.316);
 }
 function cybertruck(b, fine) {
   b.box(0, 0.685, 0, 2.03, 0.694, 5.65, silver);
@@ -299,6 +298,6 @@ function cybertruck(b, fine) {
       }
     }
   }
-  plate(b, 2.865, 0.435);
+  plate(b, 'cybertruck', 2.865, 0.435);
 }
 export const special = { microlino, charleston, t2, cybertruck };
