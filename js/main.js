@@ -146,6 +146,7 @@ function start() {
   blood[2] = 0;
   V.fp = 0;
   V.roll = 0;
+  V.manual = false;
   V.sx = game.lanes[1].x;
   clearKeys();
   game.start();
@@ -209,7 +210,8 @@ function labels() {
     "Grafik: " + (Q.auto ? "automatisch" : TIERS[R.tier].name);
 }
 const swapView = () => {
-  V.want = (V.want ?? (V.fp > 0.5 ? 1 : 0)) ? 0 : 1;
+  V.want = V.fp > 0.5 ? 0 : 1;
+  V.manual = true;
   store.set("ansicht", V.want ? "ich" : "hinten");
 };
 
@@ -414,7 +416,7 @@ function view(dt) {
     tall = innerWidth < innerHeight,
     k = calm ? 0.15 : 1;
   if (!dead)
-    V.fp = idle ? 0 : damp(V.fp, V.want, 10, dt);
+    V.fp = idle ? 0 : damp(V.fp, g.time < 1 && !V.manual ? 0 : V.want, 8, dt);
   const f = smooth(0, 1, V.fp),
     t = g.t;
   F.fp = f > 0.82;

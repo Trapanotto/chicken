@@ -8,7 +8,7 @@ export class Sound {
     try {
       this.on = localStorage.getItem("huhn-ton") !== "0";
     } catch {}
-    this.impactData = fetch("impact.mp3")
+    this.impactData = fetch("squish.mp3")
       .then((r) => r.arrayBuffer())
       .catch(() => null);
     this.sample = fetch("hen.mp3")
@@ -182,15 +182,15 @@ export class Sound {
     if (this.impact) {
       const hit = this.ctx.createBufferSource();
       hit.buffer = this.impact;
-      hit.playbackRate.value = truck ? 0.81 : 0.98 + Math.random() * 0.06;
+      hit.playbackRate.value = truck ? 0.72 : 0.87 + Math.random() * 0.06;
       const gain = this.ctx.createGain();
       gain.gain.value = 1.65;
       hit.connect(gain).connect(this.out);
       hit.start();
     }
-    this.cue("triangle", 390, 87, 0.115, 0.81, 0, 0, 0.002);
-    this.cue("sine", 165, truck ? 39 : 54, truck ? 0.52 : 0.36, 1.05, 0, 0.009);
-    this.cue("triangle", 207, 67, 0.19, 0.45, 0, 0.095);
+    this.cue("triangle", 255, 64, 0.09, 0.26, 0, 0, 0.002);
+    this.cue("sine", 165, truck ? 39 : 54, truck ? 0.34 : 0.21, 0.56, 0, 0.009);
+    this.cue("triangle", 430, 85, 0.14, 0.16, 0, 0.095);
   }
   thunder(tunnel) {
     this.cue("air", 310, 48, 2.8, 1.5 - tunnel, 0, 0.14);

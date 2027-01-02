@@ -39,7 +39,11 @@ export function makeWorld(gl, dens = 1) {
     // ---- Gelände
     const rows = []; for (let p = p0; p <= p1; p += 10) rows.push(p); for (const e of [...T, ...GA]) if (e > p0 && e < p1) rows.push(e - .05, e + .05); rows.sort((a, c) => a - c); const L = [0, 1.5, 4, 8, 14, 24, 38, 44, 60, 95, 150, 260];
     const tone = (p, d) => .8 + .35 * Math.sin(p * W * 13 + Math.floor(d / 26) * 2) * smooth(20, 40, d);
-    for (const [s, f, x0] of [[-1, heightL, -9.5], [1, heightR, 23.2]]) b.loft(rows.map(p => L.map(d => [x0 + s * d, f(d, p), -p])), GRASS, { up: true, shade: (i, j) => tone(rows[i], L[j]) });
+    // Den steilen Geländesprung hinter beide Portalwände legen.
+    // Die bisherigen 2 cm Abstand lagen unter der Tiefenauflösung der Kamera.
+    const slopeZ = p => -p - 1.6 * (1 - smooth(.1, 5, Math.abs(p-T[0])))
+                         + 1.6 * (1 - smooth(.1, 5, Math.abs(p-T[1])));
+    for (const [s, f, x0] of [[-1, heightL, -9.5], [1, heightR, 23.2]]) b.loft(rows.map(p => L.map(d => [x0 + s * d, f(d, p), slopeZ(p)])), GRASS, { up: true, shade: (i, j) => tone(rows[i], L[j]) });
     if (over(T)) { const q = rows.filter(p => inside(p, T)), X = [-9.5, -4, 2, 8, 15, 23.2]; if (q.length > 1) b.loft(q.map(p => X.map(x => [x, 9.6 + n1(p, x) * .5 + 1.4 * Math.sin((x + 9.5) / 32.7 * Math.PI), -p])), GRASS, { up: true }); }
     // ---- Leitplanken, Mittelwand, Pfosten
     const RAIL = [[.02, .46], [.07, .50], [.07, .56], [.01, .60], [.01, .66], [.07, .70], [.07, .76], [.02, .80]], segs = !over(R) ? [[p0, p1]] : [[p0, Math.min(p1, R[0])], [Math.max(p0, R[1]), p1]].filter(([a, c]) => c > a);
@@ -59,6 +63,14 @@ export function makeWorld(gl, dens = 1) {
     const DK = [[-7.2, 1.5, 1.5], [-3.7, 1.5, 1.5], [0, 1.5, 1.5], [3.7, 1.5, 1.5]]; if (has(62)) gantry(62, [...DK.map(q => q.slice(0, 3)), [12.2, 5.2, 1.95, uv.zurich, LIT], [18.6, 5.2, 1.95, uv.other, LIT]]);
     if (has(426)) gantry(426, [[-5.4, 2.3, 1.72, uv.stau, LED], [1.9, 2.3, 1.72, uv.stau, LED], [-1.75, 1.6, 1.6, uv.eighty, LED], [14, 5.2, 1.95, uv.zurich, LIT]]); if (has(590)) gantry(590, [...DK.map(q => q.slice(0, 3)), [14, 6.2, 1.0, uv.rest, LIT]]); if (has(960)) gantry(960, [...DK.map(q => q.slice(0, 3)), [14, 5.6, 1.17, uv.gotthard, LIT]]);
     for (const [x, y, p, t] of [[29.5, 5.4, 112, uv.hike], [30, 5.4, 555, uv.poulet], [-16, 4.6, 578, uv.poulet], [29.5, 5.4, 868, uv.hike], [-16.5, 4.8, 1222, uv.hike]]) if (has(p)) { board(x, y, p - .2, 7.6, 3.8, t, LIT); b.box(x, y, -p, 7.9, 4.1, .3, DARK); for (const o of [-2.6, 2.6]) { b.box(x + o, y / 2 - .5, -p - .1, .25, y + .6, .25, STEEL); b.box(x + o * .7, y + 2.5, -p + .8, .6, .08, .2, COOL); glow(x + o * .7, y + 2.4, p - .9, .8, COLD); } }
+    // Fiktive Kampagnen mit denselben Motiven wie auf den Aufliegern.
+    for(const [x,p,t] of [[-17,79,uv.migros],[-17,194,uv.coop],[-17,614,uv.migros],[-17,897,uv.coop]]) {
+      if(!has(p)) continue;
+      const y=4.8;
+      for(const dx of [-3.4,3.4]) b.box(x+dx,1.75,-p,.22,4.4,.23,STEEL);
+      b.box(x,y,-p,11.78,2.82,.28,DARK);
+      board(x,y,p-.32,11.5,2.6,t,LIT);
+    }
     // ---- Brücken: Bahn bei 150 m, Eierbrugg bei 415 m
     for (const [p, w, t] of [[150, 6.4, 0], [408, 8, 1]]) if (has(p)) { b.box(7, 7.1, -p, 150, 1.0, w, CONC); b.box(7, 6.45, -p, 150, .5, w * .6, CONC2, 'yzZ'); for (const x of [-13.2, 7.6, 26.5]) b.box(x, 3.1, -p, x === 7.6 ? .9 : 1.3, 7, w * .72, CONC); for (const z of [-w / 2 + .12, w / 2 - .12]) { for (const y of [7.95, 8.5]) b.box(7, y, -p + z, 150, .06, .06, ZINC, 'yYzZ'); for (let x = -60; x < 80; x += 2.5) b.box(x, 8.05, -p + z, .06, .95, .06, ZINC, 'xXzZ'); } if (t) board(-1, 7.1, p - w / 2 - .03, 2.8, 1.0, uv.bridge); else { for (const x of [-40, -8, 24, 56]) { b.box(x, 11, -p - 2.6, .2, 7, .2, STEEL); b.box(x, 13.8, -p - 1.2, .1, .1, 3, STEEL); } b.box(7, 13.2, -p, 150, .03, .03, DARK); } }
     // ---- Güggelitunnel

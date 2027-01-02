@@ -7,6 +7,11 @@ const side = (x, y0, y1, z0, z1) => [[-x[1], -x[0], y0, y1, z0, z1], [x[0], x[1]
 const car = (L, w, hood, roof, zc) => ({ L, w, boxes: [[-w, w, .12, hood, zc, L / 2], [-w, w, .12, roof, -L / 2, zc]] });
 // Länge, halbe Breite und Trefferkörper [x0, x1, y0, y1, z0, z1]
 export const KINDS = {
+  microlino: car(2.52,.74,.91,1.5,.86),
+  charleston: car(3.86,.79,.94,1.62,.68),
+  t2: car(4.54,.89,1.26,1.99,1.91),
+  cybertruck: car(5.7,1.04,1.14,1.8,1.56),
+  tesla: car(4.72,.93,.86,1.44,1.05),
   kombi: car(4.6, .92, .98, 1.48, .68),
   limo: car(4.8, .93, .96, 1.43, .63),
   suv: car(4.7, .96, 1.12, 1.68, .78),
@@ -16,11 +21,11 @@ export const KINDS = {
   moto: { L: 2.1, w: .36, boxes: [[-.36, .36, .05, 1.6, -1.02, 1.02]] },
 };
 const LANES = [
-  { x: -5.56, v: 22.5, kinds: ['lkw', 'lkw', 'lkw', 'kombi', 'suv', 'bus', 'limo', 'van'] },
-  { x: -1.32, v: 26.5, kinds: ['lkw', 'kombi', 'suv', 'limo', 'van', 'kombi', 'moto', 'lkw'] },
-  { x: 2.92, v: 31.5, kinds: ['limo', 'suv', 'kombi', 'limo', 'moto', 'van'] },
+  { x: -5.56, v: 22.5, kinds: ['lkw', 'lkw', 'lkw', 'kombi', 'suv', 'bus', 'limo', 'van','t2','charleston','microlino'] },
+  { x: -1.32, v: 26.5, kinds: ['lkw', 'kombi', 'suv', 'limo', 'van', 'kombi', 'moto', 'lkw','cybertruck','tesla','t2'] },
+  { x: 2.92, v: 31.5, kinds: ['limo', 'suv', 'kombi', 'limo', 'moto', 'van','tesla','cybertruck'] },
 ];
-const JAM_KINDS = ['kombi', 'limo', 'suv', 'van', 'kombi', 'limo', 'suv', 'lkw', 'bus', 'kombi', 'van', 'limo'];
+const JAM_KINDS = ['microlino','charleston','tesla','t2','cybertruck','kombi', 'limo', 'suv', 'van', 'kombi', 'limo', 'suv', 'lkw', 'bus', 'kombi', 'van', 'limo'];
 const GAPS = [-3.44, .8];
 const FORM = 262; // Stau bildet sich, solange das Huhn im Tunnel ist
 const EXIT_X = -11.2, PARK_X = -17.4;
@@ -35,7 +40,7 @@ export class Game {
     this.lanes = LANES.map(l => ({ ...l, v0: l.v, next: 0, head: null }));
     this.keys = { up: false, down: false, left: false, right: false, flap: false };
     this.t = 0; this.best = 0; this.mode = 'intro'; this.heaps = HEAPS.map(() => true); this.heapLap = 0;
-    for (let i = 0; i < 9; i++) this.far.push({ kind: pick(i % 3 ? ['kombi', 'suv', 'limo', 'van'] : ['lkw', 'bus']), x: [17.4, 13.7, 10.2][i % 3], v: [23, 29, 34][i % 3], z: -i * 48 + rand(-10, 10), spin: 0, tint: Math.random() });
+    for (let i = 0; i < 9; i++) this.far.push({ kind: pick(i % 3 ? ['microlino','charleston','tesla','t2','cybertruck','kombi', 'suv', 'limo', 'van'] : ['lkw', 'bus']), x: [17.4, 13.7, 10.2][i % 3], v: [23, 29, 34][i % 3], z: -i * 48 + rand(-10, 10), spin: 0, tint: Math.random() });
     for (const f of this.far) f.L = KINDS[f.kind].L;
     this.reset(); this.mode = 'intro';
   }
@@ -53,7 +58,8 @@ export class Game {
     this.heaps.fill(true); this.heapLap = 0;
     this.lanes.forEach((l, i) => { l.v = l.v0; l.next = 0; l.head = null; for (let d = 85 + ((i + 2) % this.lanes.length) * 32; d < 400; d += rand(55, 105)) if (this.busy(l, this.z - d) < 2) this.spawn(l, this.z - d); });
   }
-  start() { this.reset(); this.mode = 'run'; this.on('start'); }
+  start() { this.reset(); for (const v of this.cars) v.v *= .92; this.mode = 'run'; this.on('start'); }
+  get difficulty() { return 1 - Math.exp(-this.run / 1050); }
   get score() { return Math.floor(this.run + this.bonus); }
   get lapPos() { return this.run % LAP; }
 
@@ -158,19 +164,19 @@ export class Game {
 
   // Verkehr nachschieben, eine Lücke bleibt immer
   traffic(dt) {
-    this.time += dt; const dif = smooth(0, 90, this.time), up = 1 + .2 * smooth(45, 260, this.time);
+    this.time += dt; const dif = this.difficulty, up = .92 + .36 * dif;
     for (const l of this.lanes) l.v = l.v0 * up;
     this.stepJam(dt); this.stepRest(dt);
     const open = !(this.jam.on && this.lapPos < JAM[1] - 60);
     for (const l of this.lanes) {
       if (!open) { l.next = Math.min(l.next, rand(0, 40)); continue; }
       l.next -= (l.v - this.vz) * dt;
-      if (l.next <= 0) { const z = this.z - 420; if (this.busy(l, z) < 2) { const v = this.spawn(l, z); l.next = v.L + lerp(rand(46, 105), rand(30, 62), dif); } else l.next = 12; }
+      if (l.next <= 0) { const z = this.z - 420; if (this.busy(l, z) < 2) { const v = this.spawn(l, z); l.next = v.L + lerp(rand(65, 119), rand(25, 52), dif); } else l.next = 12; }
     }
     // Wer auf einer Linie stehen bleibt, bekommt Besuch
     if (Math.abs(this.x - this.campX) < 1.4) this.campT += dt; else { this.campT = 0; this.campX = this.x; }
     const rim = this.x > 5 || (this.x < -7.8 && this.x > -8.6); this.edgeT = rim ? this.edgeT + dt : Math.max(0, this.edgeT - dt * .35);
-    this.huntT -= dt; if (this.huntT <= 0 && (this.campT > 2.6 || (rim && this.edgeT > 3.2))) this.huntT = !(this.jam.on && this.lapPos > JAM[0] - 25) && this.hunt() ? 3.2 : .5;
+    this.huntT -= dt; if (this.huntT <= 0 && (this.campT > 3.6 - 1.6 * dif || (rim && this.edgeT > 3.2))) this.huntT = !(this.jam.on && this.lapPos > JAM[0] - 25) && this.hunt() ? 3.2 : .5;
   }
   hunt() {
     const x = clamp(this.x, -7.7, 5.6), mx = clamp(this.x, -8.15, 5.9);
@@ -212,7 +218,7 @@ export class Game {
     for (const v of cars) if (v.go) { v.v = Math.min(v.vt, v.v + (v.truck ? 3.6 : 4.6) * dt); if (v.v >= v.vt) v.go = false; }
     // Töffs schlängeln sich zwischen den Kolonnen durch, der erste nie dort, wo das Huhn steht
     if ((J.filt -= dt) <= 0 && D < 14 && p < JAM[1] - 40) {
-      J.filt = rand(2.5, 4.1); const near = GAPS.reduce((a, x) => Math.abs(x - this.x) < Math.abs(a - this.x) ? x : a), x = J.n++ ? (Math.random() < .68 ? near : pick(GAPS)) : pick(GAPS.filter(g => g !== near));
+      J.filt = rand(3.1, 4.8) - this.difficulty * 1.1; const near = GAPS.reduce((a, x) => Math.abs(x - this.x) < Math.abs(a - this.x) ? x : a), x = J.n++ ? (Math.random() < .68 ? near : pick(GAPS)) : pick(GAPS.filter(g => g !== near));
       const m = this.spawn({ x, v: 10.5 }, Math.max(z1 - 6, this.z - 95), ['moto']); m.x = x; m.filt = true;
     }
     for (const v of cars) if (v.filt && !v.warn && this.z - v.z < 42) { v.warn = true; if (this.z > v.z) this.on('horn', v); }
@@ -232,7 +238,7 @@ export class Game {
       if (v.enter === 2) { v.v = Math.min(v.v + 3 * dt, 20); if (Math.abs(v.x - this.lanes[0].x) < .05) { v.lane = this.lanes[0]; v.tried = true; v.enter = 0; } }
       if (v.enter === 3 && (v.v = Math.max(0, v.v - 5 * dt)) < .1) { v.v = 0; v.park = true; }
     }
-    if ((E.t -= dt) <= 0 && p > REST[0] - 60 && p < REST[0] + 70 && E.n < 4) { E.t = rand(4, 7); E.n++; const v = this.spawn({ x: -18, v: 1 }, base - (REST[0] + 112), ['kombi', 'van', 'suv', 'limo', 'lkw']); v.x = -18; v.enter = 1; v.tried = true; }
+    if ((E.t -= dt) <= 0 && p > REST[0] - 60 && p < REST[0] + 70 && E.n < 4) { E.t = rand(4, 7); E.n++; const v = this.spawn({ x: -18, v: 1 }, base - (REST[0] + 112), ['microlino','t2','charleston','kombi', 'van', 'suv', 'limo', 'lkw']); v.x = -18; v.enter = 1; v.tried = true; }
   }
   mergeClear(v) { return this.cars.every(u => { if (u === v || u.x < -9.6 || u.x > this.lanes[0].x + 2.3) return true; const a = u.z - v.z, b = a + (u.v - v.v - 2) * 2.6, m = (u.L + v.L) / 2 + 5; return a * b > 0 && Math.min(Math.abs(a), Math.abs(b)) > m; }); }
 

@@ -75,7 +75,7 @@ test("Startbild weicht einem Lastwagen aus und kehrt zur Mitte zurück", () => {
   let peak = g.x;
   for (let i = 0; i < 480; i++) {
     g.step(1 / 120);
-    assert.ok(g.cars.every(v => !g.hitBy(v)));
+    assert.ok(g.cars.every((v) => !g.hitBy(v)));
     peak = Math.max(peak, g.x);
   }
   assert.ok(peak > middle.x + 1.8);
@@ -84,4 +84,37 @@ test("Startbild weicht einem Lastwagen aus und kehrt zur Mitte zurück", () => {
   g.start();
   assert.equal(g.aim, null);
   assert.equal(g.vx, 0);
+});
+
+test("Schwierigkeit steigt mit der Distanz und bleibt begrenzt", () => {
+  const game = new Game(() => {});
+  game.start();
+  let last = -1;
+  for (const d of [0, 100, 420, 1260, 2520, 5040, 10000]) {
+    game.run = d;
+    assert.ok(game.difficulty > last && game.difficulty <= 1);
+    last = game.difficulty;
+  }
+  game.start();
+  assert.equal(game.difficulty, 0);
+});
+test("Fahrzeugtypen haben Räder, Licht und passende Kollisionskörper", async () => {
+  const { PARTS } = await import("../js/cars.js");
+  const game = new Game(() => {});
+  for (const kind of [
+    "bus",
+    "microlino",
+    "charleston",
+    "cybertruck",
+    "t2",
+    "tesla",
+  ]) {
+    const v = game.spawn(game.lanes[1], game.z, [kind]);
+    v.x = game.x;
+    assert.equal(PARTS[kind].wheels.length, 4);
+    assert.ok(PARTS[kind].lamp[2] > 0 && PARTS[kind].tail[2] < 0);
+    assert.ok(game.hitBy(v));
+    v.x += v.w + 0.3;
+    assert.ok(!game.hitBy(v));
+  }
 });

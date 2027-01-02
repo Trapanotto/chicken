@@ -1,4 +1,5 @@
 // Fahrzeuge: weich gerundete Körper aus Querschnitten, Details werden auf die Oberfläche projiziert. Front zeigt nach +z.
+import {special,postDetails} from './fleet.js';
 import { Builder, M, K } from './gl.js';
 import { uv } from './atlas.js';
 import { lerp } from './util.js';
@@ -45,6 +46,7 @@ function rbox(b, x, y, z, sx, sy, sz, r, m, n = 3, front = r) {
 }
 
 const SPEC = {
+  tesla: { electric:true,L:4.72,w:.93,belt:.89,hf:.71,hood:.86,roof:1.44,zc:1.1,rs:.16,re:-.63,rb:-2.02,ax:[1.43,-1.44],r:.34,deck:1 },
   kombi: { L: 4.6, w: .92, belt: .93, hf: .74, hood: .95, roof: 1.48, zc: 1.02, rs: .18, re: -1.75, rb: -2.2, ax: [1.42, -1.32], r: .34 },
   limo: { L: 4.8, w: .93, belt: .90, hf: .70, hood: .92, roof: 1.43, zc: .98, rs: .10, re: -1.02, rb: -1.85, ax: [1.5, -1.35], r: .34, deck: 1 },
   suv: { L: 4.7, w: .96, belt: 1.06, hf: .90, hood: 1.09, roof: 1.68, zc: 1.05, rs: .35, re: -1.85, rb: -2.25, ax: [1.43, -1.35], r: .39 },
@@ -59,16 +61,16 @@ function carMesh(b, s, fine) {
   // Kabine: Glas mit lackierten Holmen und Dach
   const hb = w * .90, ht = w * .74, G = [[zc, 0], [rs, 1], [rs - .3, 1.02], [-.12, 1.03], [-.20, 1.03], ...(s.re < -1.4 ? [[-1.02, 1.02], [-1.10, 1.02]] : []), [re, .98], [rb, 0]], roofH = roof - belt;
   const gr = G.map(([z, k]) => { const y = belt - .02 + roofH * k, e = k ? 0 : 1, bb = belt - .03, pt = [[hb, bb], [lerp(lerp(hb, ht, .45) + .02, hb * .985, e), lerp(bb, y, .5)], [lerp(ht + .035, hb * .95, e), y - .085 * (1 - e)], [lerp(ht - .05, hb * .87, e), y - .012 * (1 - e)], [lerp(ht * .5, hb * .45, e), y + .012], [0, y + .022]]; return [...pt.map(q => [q[0], q[1], z]), ...pt.slice(0, -1).reverse().map(q => [-q[0], q[1], z])]; });
-  const last = G.length - 2; b.loft(gr, (i, j) => { const q = j < 5 ? j : 9 - j; if (i === 0 || i === last) return q >= 3 ? (i && s.panel ? PAINT : GLASS) : q === 2 ? PAINT : TRIM; if (q >= 2) return PAINT; if (s.panel && i > 2) return PAINT; return i === 3 || (last > 6 && i === 5) ? TRIM : GLASS; });
+  const last = G.length - 2; b.loft(gr, (i, j) => { const q = j < 5 ? j : 9 - j; if (i === 0 || i === last) return q >= 3 ? (i && s.panel ? PAINT : GLASS) : q === 2 ? PAINT : TRIM; if (q >= 2) return s.electric && q>=3 ? GLASS : PAINT; if (s.panel && i > 2) return PAINT; return i === 3 || (last > 6 && i === 5) ? TRIM : GLASS; });
   // Radkästen
   for (const z of ax) for (const x of [-1, 1]) { const c = b.v(x * (w + .003), r, z, x, 0, 0, WELL), n = 14; for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; b.v(x * (w + .003), Math.max(.17, r + Math.sin(a) * (r + .06)), z + Math.cos(a) * (r + .06), x, 0, 0, WELL); if (i) b.i.push(c, c + i, c + i + 1); } }
   const Z = (d, f, nu, nv, m, off, t) => patch(b, body, 2, d, f, nu, nv, m, off, t), X = (d, f, nu, nv, m, off) => patch(b, body, 0, d, f, nu, nv, m, off);
   // Front
   const y1 = hf - .045, y0 = hf - .20;
-  Z(1, (u, v) => [lerp(-.40, .40, u) * w * lerp(.86, 1, v), lerp(y0 - .02, y1 - .03, v)], 4, 2, TRIM); if (fine) for (let i = 0; i < 4; i++) Z(1, rect(-.36 * w, .36 * w, y0 + i * .03, y0 + i * .03 + .007), 4, 1, CHROME, .011);
+  if (!s.electric) {   Z(1, (u, v) => [lerp(-.40, .40, u) * w * lerp(.86, 1, v), lerp(y0 - .02, y1 - .03, v)], 4, 2, TRIM); if (fine) for (let i = 0; i < 4; i++) Z(1, rect(-.36 * w, .36 * w, y0 + i * .03, y0 + i * .03 + .007), 4, 1, CHROME, .011); } else { Z(1,rect(-.055,.055,.58,.597),2,1,CHROME,.01); Z(1,rect(-.009,.009,.526,.58),1,1,CHROME,.01); }
   Z(1, (u, v) => [lerp(-.66, .66, u) * w * lerp(1, .92, v), lerp(.25, .37, v)], 4, 1, TRIM); Z(1, rect(-.26, .26, .405, .505), 2, 1, SIGN, .02, uv.plate);
   for (const x of [-1, 1]) {
-    const lamp = (a0, a1, b0, b1) => (u, v) => { const k = lerp(a0, a1, u); return [x * w * lerp(.42, .85, k), lerp(y0 + .02 + k * .025, y1 - .02 + k * .02, lerp(b0, b1, v))]; };
+    const lamp = (a0, a1, b0, b1) => (u, v) => { const k = lerp(a0, a1, u); return [x * w * lerp(.42, .85, k), lerp(y0 + .02 + k * (s.electric?.092:.025), y1 - .02 + k * (s.electric?.07:.02), lerp(b0, b1, v))]; };
     Z(1, lamp(0, 1, 0, 1), 5, 2, LENS, .008); Z(1, lamp(.10, .34, .30, .84), 2, 2, BEAM, .016); Z(1, lamp(.44, .68, .30, .84), 2, 2, BEAM, .016); Z(1, lamp(.03, .97, .02, .14), 5, 1, DRL, .016); Z(1, rect(x * w * .55, x * w * .72, .27, .33), 2, 1, LENS, .012);
     // Heck
     Z(-1, (u, v) => [x * w * lerp(.40, .90, u), lerp(belt - .19, belt - .07, v)], 3, 1, TAIL, .01);
@@ -102,14 +104,14 @@ function lkwMesh(b, fine) {
 
 function busMesh(b, fine) {
   const F = 6.1, n = fine ? 3 : 2, S = [rbox(b, 0, 1.78, 0, 2.5, 2.9, 12.2, .2, PAINT, n, .3)], Z = (d, f, nu, nv, m, off, t) => patch(b, S, 2, d, f, nu, nv, m, off, t), X = (d, f, nu, nv, m, off) => patch(b, S, 0, d, f, nu, nv, m, off);
-  Z(1, rect(-1.14, 1.14, 1.22, 2.72), 8, 3, GLASS, .01); Z(1, rect(-.8, .8, 2.78, 3.06), 4, 1, LIT, .012, uv.bus); Z(1, rect(-1.1, 1.1, .42, .62), 6, 1, TRIM, .008); Z(1, rect(-.26, .26, .66, .77), 1, 1, SIGN, .03, uv.plate); b.ball(0, 1.02, F + .01, .1, .1, .03, CHROME, 8, 5);
+  Z(1, rect(-1.14, 1.14, 1.22, 2.72), 8, 3, GLASS, .01);  Z(1, rect(-1.1, 1.1, .42, .62), 6, 1, TRIM, .008); Z(1, rect(-.26, .26, .66, .77), 1, 1, SIGN, .03, uv.plate); b.ball(0, 1.02, F + .01, .1, .1, .03, CHROME, 8, 5);
   for (const x of [-1, 1]) {
     Z(1, (u, v) => [x * lerp(.68, 1.17, u), lerp(.75, .98, v)], 3, 1, LENS, .012); Z(1, rect(x * .76, x * .90, .80, .93), 1, 1, BEAM, .022); Z(1, rect(x * .97, x * 1.10, .80, .93), 1, 1, BEAM, .022); Z(1, rect(x * .68, x * 1.16, .985, 1.01), 3, 1, DRL, .02);
-    X(x, rect(-F + .3, F - .4, 1.62, 2.72), 10, 1, GLASS, .008); if (fine) for (let i = 0; i < 6; i++) X(x, rect(-F + 1.8 + i * 1.65, -F + 1.86 + i * 1.65, 1.62, 2.72), 1, 1, TRIM, .014); X(x, rect(-F + .3, F - .3, .4, .5), 4, 1, TRIM, .008); if (fine) X(x, rect(-F + .4, F - .5, 1.40, 1.46), 4, 1, M(0xb4141a, .4), .01);
+    X(x, rect(-F + .3, F - .4, 1.62, 2.72), 10, 1, GLASS, .008); if (fine) for (let i = 0; i < 6; i++) X(x, rect(-F + 1.8 + i * 1.65, -F + 1.86 + i * 1.65, 1.62, 2.72), 1, 1, TRIM, .014); X(x, rect(-F + .3, F - .3, .4, .5), 4, 1, TRIM, .008);
     for (const z of [3.6, -3]) { const c = b.v(x * 1.262, .5, z, x, 0, 0, WELL); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.2832; b.v(x * 1.262, Math.max(.32, .5 + Math.sin(a) * .57), z + Math.cos(a) * .57, x, 0, 0, WELL); if (i) b.i.push(c, c + i, c + i + 1); } }
     b.box(x * 1.36, 2.35, F + .22, .12, .46, .12, TRIM); b.box(x * 1.24, 2.62, F + .1, .3, .05, .3, TRIM); Z(-1, rect(x * 1.0, x * 1.16, 1.0, 1.5), 1, 2, TAIL, .01);
   }
-  b.box(0, 3.3, -1, 1.7, .22, 3, WHITE); Z(-1, rect(-.95, .95, 1.7, 2.7), 3, 2, GLASS, .01);
+  postDetails(b,fine); b.box(0, 3.3, -1, 1.7, .22, 3, WHITE); Z(-1, rect(-.95, .95, 1.7, 2.7), 3, 2, GLASS, .01);
 }
 
 function motoMesh(b, fine) {
@@ -130,12 +132,17 @@ export const TRUCK_PAINTS = [[.03, .11, .30], [.72, .72, .70], [.38, .02, .02], 
 
 // Je Art zwei Netze: nah und fern
 export function makeCars(gl, tick) {
-  const o = {}; for (const k of ['kombi', 'limo', 'suv', 'van', 'lkw', 'bus', 'moto', 'wheel']) o[k] = [1, 0].map(f => { const b = new Builder(); SPEC[k] ? carMesh(b, SPEC[k], f) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : wheelMesh(b, f); return b.mesh(gl).instanced(k === 'wheel' ? (f ? 160 : 320) : 40); });
+  const o = {}; for (const k of [...Object.keys(PARTS),'wheel']) o[k] = [1, 0].map(f => { const b = new Builder(); special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : wheelMesh(b, f); return b.mesh(gl).instanced(k === 'wheel' ? (f ? 160 : 320) : 40); });
   return o;
 }
 // Räder [x, Höhe, z, Breite] und Leuchten [x, y, z, Grösse] für Darstellung und Licht
 const w4 = (x, r, a, w) => a.flatMap(z => [[-x, r, z, w], [x, r, z, w]]);
 export const PARTS = {
+ tesla:{wheels:w4(.825,.34,[1.43,-1.44],.235),lamp:[.58,.62,2.38,.7],tail:[.6,.8,-2.38,.35]},
+ microlino:{wheels:[...w4(.62,.256,[.79],.16),...w4(.39,.256,[-.76],.16)],lamp:[.71,.91,.79,.58],tail:[.38,.57,-1.27,.28]},
+ charleston:{wheels:w4(.655,.32,[1.22,-1.18],.145),lamp:[.48,.84,1.63,.58],tail:[.59,.57,-1.86,.28]},
+ t2:{wheels:w4(.78,.33,[1.31,-1.22],.2),lamp:[.6,.71,2.31,.7],tail:[.71,.71,-2.28,.33]},
+ cybertruck:{wheels:w4(.91,.435,[1.85,-1.79],.3),lamp:[.82,1.09,2.88,.63],tail:[.76,1.25,-2.87,.32]},
   kombi: { wheels: w4(.815, .34, [1.42, -1.32], .235), lamp: [.55, .62, 2.34, .85], tail: [.6, .82, -2.33, .35] },
   limo: { wheels: w4(.825, .34, [1.5, -1.35], .235), lamp: [.56, .58, 2.44, .85], tail: [.6, .79, -2.43, .35] },
   suv: { wheels: w4(.85, .39, [1.43, -1.35], .25), lamp: [.58, .78, 2.39, .85], tail: [.62, .94, -2.38, .35] },
