@@ -1,1 +1,1 @@
-{"type":"module"}
+{"type":"module","devDependencies":{"esbuild":"^0.28.2"},"scripts":{"build":"esbuild js/main.js --bundle --minify --format=esm --outfile=game.min.js","test":"node --test test/*.test.js"}}

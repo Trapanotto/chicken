@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Quality } from "../js/quality.js";
+import { Game } from "../js/game.js";
+import { stage, LAP } from "../js/route.js";
+
+function model(hdr = true) {
+  const r = {
+    gl: { getExtension: () => null },
+    canHDR: hdr,
+    scale: 1,
+    ready: () => true,
+    resize() {},
+    setTier(t) {
+      this.tier = t;
+    },
+  };
+  const q = new Quality(r, { get: () => null, set() {} }, true);
+  q.apply(q.initial);
+  return q;
+}
+test("Unter Last sinkt zuerst die Auflösung, dann die Stufe", () => {
+  const q = model();
+  for (let i = 0; i < 27; i++) q.frame(1 / 26);
+  assert.ok(q.r.scale < 1);
+  assert.equal(q.r.tier, 1);
+  for (let i = 0; i < 130; i++) q.frame(1 / 26);
+  assert.equal(q.r.tier, 0);
+  assert.ok(q.r.scale >= 0.72);
+});
+test("Stabile Bildrate erlaubt höhere Qualität, ohne HDR bleibt Sparsam", () => {
+  for (const hdr of [true, false]) {
+    const q = model(hdr);
+    for (let i = 0; i < 720; i++) q.frame(1 / 60);
+    assert.equal(q.r.tier, hdr ? 2 : 0);
+  }
+});
+test("Manuelle Stufe bleibt fest", () => {
+  const q = model();
+  q.choose(3);
+  for (let i = 0; i < 200; i++) q.frame(1 / 22);
+  assert.equal(q.r.tier, 3);
+  assert.equal(q.r.scale, 1);
+});
+test("Etappen wiederholen sich nach 1260 Metern", () => {
+  for (let i = 0; i < 12; i++) assert.equal(stage(i + 6).at - stage(i).at, LAP);
+});
+test("Lauf, Flattern und Neustart", () => {
+  const game = new Game(() => {});
+  game.start();
+  game.flap();
+  for (let i = 0; i < 24; i++) game.step(1 / 120);
+  assert.ok(game.run > 0 && game.y > 0);
+  game.start();
+  assert.equal(game.run, 0);
+  assert.equal(game.y, 0);
+});
