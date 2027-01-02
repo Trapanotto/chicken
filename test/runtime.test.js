@@ -65,3 +65,23 @@ test("Drei Spuren und Start in der Mitte", () => {
   assert.equal(game.x, game.lanes[1].x);
   assert.ok(game.cars.every((v) => game.lanes.includes(v.lane)));
 });
+test("Startbild weicht einem Lastwagen aus und kehrt zur Mitte zurück", () => {
+  const g = new Game(() => {});
+  const middle = g.lanes[1];
+  g.cars.length = 0;
+  g.spawn(middle, -62, ["lkw"]);
+  g.spawn(g.lanes[0], -54, ["bus"]);
+  assert.equal(g.x, middle.x);
+  let peak = g.x;
+  for (let i = 0; i < 480; i++) {
+    g.step(1 / 120);
+    assert.ok(g.cars.every(v => !g.hitBy(v)));
+    peak = Math.max(peak, g.x);
+  }
+  assert.ok(peak > middle.x + 1.8);
+  assert.equal(g.x, middle.x);
+  assert.equal(g.score, 0);
+  g.start();
+  assert.equal(g.aim, null);
+  assert.equal(g.vx, 0);
+});

@@ -90,9 +90,46 @@ export class Game {
     this.pushV += (-90 * this.push - 9 * this.pushV) * dt; this.push += this.pushV * dt;
   }
   stepIntro(dt) {
-    this.vz = -3.6; this.z += this.vz * dt; this.phase += dt * 3.6 * 3.1; this.x = -6.9;
-    for (const l of this.lanes) if (l !== this.lanes[0]) { l.next -= (l.v + 3.6) * dt; if (l.next <= 0) { this.spawn(l, this.z - 420); l.next = rand(50, 110); } }
-    if (this.lanes[0].next !== -1) { this.lanes[0].next = -1; for (let i = this.cars.length - 1; i >= 0; i--) if (this.cars[i].lane === this.lanes[0]) this.pool.push(this.cars.splice(i, 1)[0]); }
+    this.vz = -3.6;
+    this.z += this.vz * dt;
+    this.phase += dt * 3.6 * 3.1;
+    if (this.z <= -LAP) {
+      this.z += LAP;
+      for (const v of this.cars) v.z += LAP;
+      for (const v of this.far) v.z += LAP;
+    }
+    for (const l of this.lanes) {
+      l.next -= (l.v - this.vz) * dt;
+      if (l.next <= 0) {
+        this.spawn(l, this.z - 440);
+        l.next = rand(60, 105);
+      }
+    }
+
+    // Vor der Fahrzeugfront ausweichen, erst hinter dem Heck zurückkehren.
+    const middle = this.lanes[1];
+    let danger = false, left = 0, right = 0;
+    for (const v of this.cars) {
+      const distance = this.z - v.z;
+      if (distance < -v.L / 2 - 2) continue;
+      const eta = (distance - v.L / 2) / (v.v - this.vz);
+      if (eta > .85) continue;
+      if (v.lane === middle) danger = true;
+      else if (v.x < middle.x) left++;
+      else right++;
+    }
+    if (!danger) this.aim = null;
+    else if (this.aim === null) {
+      const goLeft = left === right ? this.x < middle.x || (this.x === middle.x && Math.random() < .5) : left < right;
+      this.aim = GAPS[goLeft ? 0 : 1];
+    }
+    const delta = (this.aim ?? middle.x) - this.x;
+    this.vx = damp(this.vx, clamp(delta * 6, -4.8, 4.8), 20, dt);
+    this.x += this.vx * dt;
+    if (Math.abs(delta) < .002 && Math.abs(this.vx) < .02) {
+      this.x = this.aim ?? middle.x;
+      this.vx = 0;
+    }
   }
 
   stepRun(dt) {

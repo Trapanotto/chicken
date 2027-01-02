@@ -145,7 +145,8 @@ function start() {
   parts.n = 0;
   blood[2] = 0;
   V.fp = 0;
-  V.sx = -1.32;
+  V.roll = 0;
+  V.sx = game.lanes[1].x;
   clearKeys();
   game.start();
   snd.cluck();
@@ -441,21 +442,21 @@ function view(dt) {
     bob = g.air ? 0 : Math.sin(g.phase * 2) * k,
     step = g.air ? 0 : Math.sin(g.phase) * k;
   const bx = idle
-      ? g.x + (tall ? -0.06 : -0.8) + Math.sin(t * 0.2) * 0.2
+      ? lerp(V.sx, g.x, tall ? 0.76 : 0.4)
       : lerp(V.sx, g.x, 0.4),
-    by = idle ? 0.46 : 0.74 + g.y * 0.75,
-    bz = g.z + (idle ? (tall ? 1.61 : 1.35) : 1.72);
+    by = idle ? 0.64 : 0.74 + g.y * 0.75,
+    bz = g.z + (idle ? (tall ? 1.78 : 1.64) : 1.72);
   cam.x = lerp(bx, g.x, f) + g.push * f * k + n(1) * 0.03 + step * 0.01 * f;
   cam.y = Math.max(0.12, lerp(by, g.y + 0.39 + bob * 0.014, f) + n(2) * 0.03);
   cam.z = lerp(bz, g.z - 0.22, f);
   cam.rx =
     lerp(
-      idle ? 0.02 : -0.165,
+      idle ? -0.065 : -0.165,
       (tall ? -0.2 : -0.215) + (g.air ? g.vy * -0.018 : 0),
       f,
     ) +
     n(3) * 0.036;
-  cam.ry = (idle ? (tall ? 0 : -0.26) : g.vx * -0.008) + n(4) * 0.012;
+  cam.ry = (idle ? 0 : g.vx * -0.008) + n(4) * 0.012;
   cam.rz = V.roll + step * 0.0065 * f + n(5) * 0.035 - g.push * 0.6 * f * k;
   if (dead) {
     const a = clamp((g.dead - 0.16) / 1.35),
@@ -584,7 +585,8 @@ async function boot() {
     await pause();
   });
   while (!R.ready(Q.initial)) await new Promise(requestAnimationFrame);
-  for (let i = 0; i < 90; i++) sim(1 / 30);
+  V.sx = game.x;
+  for (let i = 0; i < 30; i++) sim(1 / 30);
   draw(0.016);
   $("go").disabled = false;
   $("go").textContent = "Losrennen";
