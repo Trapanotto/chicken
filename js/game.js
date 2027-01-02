@@ -89,7 +89,7 @@ export class Game {
     const kind = pick(kinds), k = KINDS[kind], v = this.pool.pop() || {};
     return this.cars[this.cars.push(Object.assign(v, {
       kind, L: k.L, w: k.w, truck: !!k.truck, boxes: k.boxes, lane, z, v: lane.v, tint: Math.random(), skin: Math.floor(Math.random() * 3), spin: rand(0, 6),
-      x: lane.x + (kind === 'moto' ? rand(-1, 1) : rand(-.22, .22) * (k.truck ? .5 : 1)), tx: null, brake: 0, acc: 0,
+      x: lane.x + (kind === 'moto' ? rand(-1, 1) : rand(-.22, .22) * (k.truck ? .5 : 1)), tx: null, dodge: null, steer: 0, brake: 0, acc: 0,
       passed: false, rear: false, honk: false, warn: false, over: null, jam: false, go: false, park: false, filt: false, roofed: false, exit: 0, enter: 0, tried: false, gap0: 3, vt: 0,
     })) - 1];
   }
@@ -197,14 +197,12 @@ export class Game {
     }
     // Wer auf einer Linie stehen bleibt, bekommt Besuch
     if (Math.abs(this.x - this.campX) < 1.4) this.campT += dt; else { this.campT = 0; this.campX = this.x; }
-    const rim = this.x > 5 || (this.x < -7.8 && this.x > -8.6); this.edgeT = rim ? this.edgeT + dt : Math.max(0, this.edgeT - dt * .35);
+    const rim = this.x > 5 || (this.x < -7.67 && this.x > -8.6); this.edgeT = rim ? this.edgeT + dt : Math.max(0, this.edgeT - dt * .35);
     this.huntT -= dt; if (this.huntT <= 0 && (this.campT > 3.6 - 1.6 * dif || (rim && this.edgeT > 3.2))) this.huntT = !(this.jam.on && this.lapPos > JAM[0] - 25) && this.hunt() ? 3.2 : .5;
   }
   hunt() {
-    const x = clamp(this.x, -7.7, 5.6), mx = clamp(this.x, -8.15, 5.9);
+    const x = clamp(this.x, -7.76, 5.1), mx = x;
     const clear = v => this.cars.every(u => { if (u === v || Math.abs(u.x - x) > u.w + v.w + .25) return true; const d0 = u.z - v.z, d1 = d0 + (u.v - v.v) * (this.z - v.z) / (v.v - this.vz), m = (u.L + v.L) / 2 + 3; return d0 * d1 > 0 && Math.min(Math.abs(d0), Math.abs(d1)) > m; });
-    let c = null; for (const v of this.cars) { const d = this.z - v.z; if (v.tx === null && !v.truck && d > 95 && d < 230 && Math.abs(v.x - x) < 3.2 && (!c || v.z > c.z) && clear(v)) c = v; }
-    if (c) { c.tx = x; return true; }
     const z = this.jam.on ? Math.max(this.z - 260, this.jamBase - JAM[0] + 4) : this.z - 260, lane = { x: mx, v: 27 };
     if (this.z - z < 90 || this.busy(lane, z, 2) > 1) return false;
     const m = this.spawn(lane, z, ['moto']); m.x = mx; if (clear(m)) return true; this.pool.push(this.cars.pop()); return false;
@@ -253,7 +251,7 @@ export class Game {
     const p = -(this.z - base); if (p < REST[0] - 340 || p > REST[1] + 60) return;
     for (const v of this.cars) {
       const q = -(v.z - base);
-      if (v.kind !== 'ambulanz' && v.lane === this.lanes[0] && !v.exit && !v.jam && !v.tried && !v.truck && q < REST[1] - 6 && q > REST[1] - 40) { v.tried = true; if (Math.random() < (this.x < -9 ? .95 : .5)) { v.exit = 1; v.tx = this.x < -9 ? clamp(this.x, -12, -10.4) : EXIT_X; } }
+      if (v.kind !== 'ambulanz' && v.lane === this.lanes[0] && !v.exit && !v.dodge && !v.jam && !v.tried && !v.truck && q < REST[1] - 6 && q > REST[1] - 40) { v.tried = true; if (Math.random() < (this.x < -9 ? .95 : .5)) { v.exit = 1; v.tx = EXIT_X; } }
       if (v.exit === 1) { v.v = damp(v.v, 12.5, .9, dt); if (q < REST[0] + 112) { v.exit = 2; v.tx = PARK_X; v.dec = 3.4 + 1.1 * E.exits++; } }
       if (v.exit === 2 && (v.v = Math.max(0, v.v - v.dec * dt)) < .1) { v.v = 0; v.park = true; v.exit = 3; v.tx = null; }
       if (v.enter === 1) { v.v = Math.min(v.v + 3.2 * dt, 13); v.park = false; if (v.v > 3) v.tx = EXIT_X; if (v.v > 9 && Math.abs(v.x - EXIT_X) < .3) { if (this.mergeClear(v)) { v.enter = 2; v.tx = this.lanes[0].x; } else if (q < REST[0] + 62) v.enter = 3; } }
@@ -274,7 +272,7 @@ export class Game {
         if (this.x <= x0 || this.x >= x1 || this.z <= z0 || this.z >= z1) continue;
         if (this.y >= b[3] - .22) { if (b[3] > g) { g = b[3]; roof = v; } continue; } if (this.y + .46 <= b[2]) continue;
         hit = true; const s = px <= x0 + .02 ? x0 : px >= x1 - .02 ? x1 : null;
-        if (s !== null && s > le - .05 && s < 5.8) { this.x = s; this.vx = 0; }
+        if (s !== null && s > le - .05 && s < RIGHT) { this.x = s; this.vx = 0; }
         else if (pz >= z1 - .3 || this.z > v.z) { this.z = z1; this.vz = Math.max(0, v.v); } else { this.z = z0; this.vz = Math.min(0, this.vz); }
       }
     }
@@ -284,10 +282,49 @@ export class Game {
   }
   hitBy(v) { const { x, y, z } = this; for (const b of v.boxes) if (x + .11 > v.x + b[0] && x - .11 < v.x + b[1] && y + .46 > b[2] && y < b[3] && z + .2 > v.z + b[4] && z - .24 < v.z + b[5]) return true; return false; }
 
+  // Einmal lenken und die gewählte Spur halten, auch wenn das Huhn umkehrt.
+  avoidChicken(v) {
+    if (v.tx !== null || v.truck || v.kind === 'moto' || v.v < 12 ||
+        v.jam || v.park || v.enter || v.exit || v.passed || this.y > 1.8) return;
+    const d = this.z - v.z - v.L / 2;
+    const eta = d / (v.v - this.vz);
+    if (d > 56 || eta < .84 || eta > 1.52 || Math.abs(this.x - v.x) > v.w + .28) return;
+    const lane = this.lanes.indexOf(v.lane);
+    if (lane < 0) return;
+    // Ein vorausfahrendes Fahrzeug verdeckt das Huhn.
+    if (this.cars.some(u => u !== v && u.z > v.z && u.z < this.z &&
+        Math.abs(u.x - v.x) < u.w + .15)) return;
+    const away = this.x + this.vx * .25 > v.x ? -1 : 1;
+    for (const dir of [away, -away]) {
+      const target = this.lanes[lane + dir];
+      if (!target || (this.vx * dir > 1.5)) continue;
+      const duration = Math.min(1.48, eta * 1.12);
+      const safe = this.cars.every(u => {
+        if (u === v) return true;
+        const gap = (u.L + v.L) / 2 + 5;
+        const dz = u.z - v.z, end = dz + (u.v - v.v) * (eta + .85);
+        if (Math.min(dz,end) > gap || Math.max(dz,end) < -gap) return true;
+        const ux = u.tx ?? u.x, margin = u.w + v.w + .42;
+        return Math.max(u.x,ux) < Math.min(v.x,target.x) - margin ||
+               Math.min(u.x,ux) > Math.max(v.x,target.x) + margin;
+      });
+      if (!safe) continue;
+      v.dodge = { from:v.x, elapsed:0, duration };
+      v.tx = target.x;
+      break;
+    }
+  }
+
   stepCars(dt) {
     const cars = this.cars; let run = this.mode === 'run', near = 0;
     for (let i = cars.length - 1; i >= 0; i--) {
-      const v = cars[i]; if (v.brake) v.v = Math.max(3, v.v - v.brake * dt); if (v.tx !== null) v.x += clamp(v.tx - v.x, -2.1 * dt, 2.1 * dt);
+      const v = cars[i]; if (v.brake) v.v = Math.max(3, v.v - v.brake * dt);
+      if (run) this.avoidChicken(v);
+      if (v.dodge) {
+        const a = v.dodge, t = Math.min(1, (a.elapsed += dt) / a.duration);
+        v.x = lerp(a.from, v.tx, smooth(0, 1, t));
+        v.steer = Math.atan2((v.tx - a.from) * 6 * t * (1 - t), a.duration * v.v);
+      } else if (v.tx !== null) v.x += clamp(v.tx - v.x, -2.1 * dt, 2.1 * dt);
       v.z += v.v * dt; v.spin += v.v * dt;
       const front = v.z + v.L / 2, back = v.z - v.L / 2, dx = Math.abs(v.x - this.x), gap = dx - v.w - .11, stuck = solid(v);
       if (run && !stuck && this.hitBy(v)) { this.kill(v); run = false; }

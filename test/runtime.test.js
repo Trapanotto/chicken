@@ -144,3 +144,41 @@ test("Die erste Ambulanz folgt der Polizei mit genügend Abstand", () => {
   assert.equal(g.spawn(g.lanes[1], -460).kind, "ambulanz");
   assert.notEqual(g.spawn(g.lanes[2], -470).kind, "polizei");
 });
+function encounter() {
+  const g = new Game(() => {});
+  g.start();
+  g.cars.length = 0;
+  const v = g.spawn(g.lanes[1], -40, ["kombi"]);
+  v.x = g.x;
+  return { g, v };
+}
+
+test("Freie Sicht: Auto lenkt sanft auf die freie Spur und passiert das Huhn", () => {
+  const { g, v } = encounter();
+  g.spawn(g.lanes[2], -40, ["lkw"]);
+  g.stepCars(1/60);
+  assert.equal(v.tx, g.lanes[0].x);
+  assert.ok(v.steer < 0 && v.x > v.tx);
+  for (let i=0; i<100; i++) {
+    g.z += g.vz/60;
+    g.stepCars(1/60);
+  }
+  assert.equal(g.mode, "run");
+  assert.ok(v.passed && Math.abs(v.x - v.tx) < 1e-6);
+});
+
+test("Kein Ausweichen bei verdeckter Sicht, zu wenig Zeit oder belegten Spuren", () => {
+  const { g, v } = encounter();
+  g.spawn(g.lanes[1], -18, ["bus"]);
+  g.avoidChicken(v);
+  assert.equal(v.tx, null);
+  g.cars.pop();
+  v.z = -10;
+  g.avoidChicken(v);
+  assert.equal(v.tx, null);
+  v.z = -40;
+  g.spawn(g.lanes[0], -40, ["lkw"]);
+  g.spawn(g.lanes[2], -63, ["tesla"]).v = 42;
+  g.avoidChicken(v);
+  assert.equal(v.tx, null);
+});

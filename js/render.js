@@ -80,18 +80,18 @@ export class Renderer {
   collect(f) {
     const { g, cam } = f, off = this.off = Math.floor(g.run / LAP) * LAP, cz = cam.z + off, C = this.cars, T = this.T, add = (v, x, ry, brake) => {
       const z = v.z + off, d = cz - z; if (d > T.far + 10 || d < -26 || within(v, cam)) return; const near = Math.abs(d) - v.L / 2 < T.lod ? 0 : 1, c = v.kind === 'polizei' ? [.94,.96,1] : v.kind === 'tesla' ? [.56,.022,.035] : v.truck || v.kind === 'lkw' || v.kind === 'bus' ? (v.kind === 'bus' ? [1, .63, .002] : TRUCK_PAINTS[Math.floor(v.tint * TRUCK_PAINTS.length)]) : PAINTS[Math.floor(v.tint * PAINTS.length)], y = v.v > 1 ? Math.sin(g.t * 9 + v.tint * 60) * .006 : 0;
-      C[v.kind][near].add(x, y, z, ry, c[0], c[1], c[2], (v.kind === "polizei" || v.kind === "ambulanz") ? Math.sin(g.t * Math.PI * 4) : v.skin || 0, 1, 1, 0, brake); const s = Math.cos(ry) > 0 ? 1 : -1; for (const w of PARTS[v.kind].wheels) C[near===0 ? (wheelTypes[v.kind] || 'wheel') : 'wheel'][near].add(x + (w[0]+.026*Math.sign(w[0])) * s, w[1], z + w[2] * s, ry, 1, 1, 1, 0, w[0] < 0 ? -w[3] : w[3], w[1], v.spin / w[1] * 1, 0);
+      C[v.kind][near].add(x, y, z, ry, c[0], c[1], c[2], (v.kind === "polizei" || v.kind === "ambulanz") ? Math.sin(g.t * Math.PI * 4) : v.skin || 0, 1, 1, 0, brake); const s = Math.cos(ry), sin = Math.sin(ry); for (const w of PARTS[v.kind].wheels) C[near===0 ? (wheelTypes[v.kind] || 'wheel') : 'wheel'][near].add(x + (w[0]+.026*Math.sign(w[0])) * s + w[2]*sin, w[1], z + w[2] * s - w[0]*sin, ry, 1, 1, 1, 0, w[0] < 0 ? -w[3] : w[3], w[1], v.spin / w[1] * 1, 0);
     };
     for (const k in C) C[k][0].num = C[k][1].num = 0; const G = this.glows; G.n = 0; const put = (x, y, z, s, r, gg, b) => { if (G.n >= G.max) return; const o = G.n++ * 8, a = G.a; a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = s; a[o + 4] = r; a[o + 5] = gg; a[o + 6] = b; };
     const near = this.near; near.length = 0; const day = .45 + .55 * f.wx.dark;
-    for (const v of g.cars) { add(v, v.x, 0, v.brake || (v.v < .3 ? .6 : 0) ? 1 : 0); near.push(v); const z = v.z + off; if (z > cz + 12 || within(v, cam)) continue; if (v.kind === 'polizei' || v.kind === 'ambulanz') {
+    for (const v of g.cars) { add(v, v.x, v.steer, v.brake || (v.v < .3 ? .6 : 0) ? 1 : 0); near.push(v); const z = v.z + off; if (z > cz + 12 || within(v, cam)) continue; if (v.kind === 'polizei' || v.kind === 'ambulanz') {
         const rescue = v.kind === 'ambulanz';
         const pulse=Math.sin(g.t*Math.PI*4), side=Math.sign(pulse);
         const brightness=Math.abs(pulse)*smooth(145,65,cz-z);
         put(v.x+side*(rescue?.83:.48),rescue?2.81:1.61,z+(rescue?1.26:0),1.26,.015*brightness,.57*brightness,5.8*brightness);
         put(v.x+side*.26,rescue?.87:.56,z+(rescue?3.16:2.37),.56,0,.36*brightness,3*brightness);
       }
-      const L = PARTS[v.kind].lamp, d = cz - z - L[2], k = smooth(.3, 6, d) * day * lerp(.14, .8, smooth(4, 22, d)); if (d > T.far) continue; for (const s of L[0] ? [-1, 1] : [1]) { put(v.x + s * L[0], L[1], z + L[2] + .05, L[3] * .8, 4.4 * k, 3.8 * k, 2.9 * k); if (d < 160) put(v.x + s * L[0], L[1], z + L[2] + .3, v.truck ? 3.4 : 2.7, .55 * k, .46 * k, .34 * k); } if (v.tx !== null && Math.abs(v.tx - v.x) > .05 && Math.floor(g.t * 3.2) % 2 === 0) { const s = Math.sign(v.tx - v.x); put(v.x + s * v.w * .88, .75, z + v.L / 2 + .1, .75, 5, 2, .2); } }
+      const L = PARTS[v.kind].lamp, d = cz - z - L[2], k = smooth(.3, 6, d) * day * lerp(.14, .8, smooth(4, 22, d)); if (d > T.far) continue; for (const s of L[0] ? [-1, 1] : [1]) { put(v.x + Math.sin(v.steer)*L[2] + s * L[0], L[1], z + L[2] + .05, L[3] * .8, 4.4 * k, 3.8 * k, 2.9 * k); if (d < 160) put(v.x + s * L[0], L[1], z + L[2] + .3, v.truck ? 3.4 : 2.7, .55 * k, .46 * k, .34 * k); } if (v.tx !== null && Math.abs(v.tx - v.x) > .05 && Math.floor(g.t * 3.2) % 2 === 0) { const s = Math.sign(v.tx - v.x); put(v.x + s * v.w * .88, .75, z + v.L / 2 + .1, .75, 5, 2, .2); } }
     for (const v of g.far) { add(v, v.x, Math.PI, 0); const z = v.z + off, L = PARTS[v.kind].tail, d = cz - z; if (d > 0 && d < T.far) for (const s of [-1, 1]) put(v.x + s * L[0], L[1], z - L[2] + .05, L[3] * 1.1, 2.6 * day, .16, .05); }
     // Parkierte Fahrzeuge der Raststätte
     const p = g.lapPos; if (p > REST[0] - T.far && p < REST[1] + 20) for (const v of PARKED) add(v, v.x, v.ry, 0);

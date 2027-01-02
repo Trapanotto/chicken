@@ -12,9 +12,9 @@ export function stage(n) {
   const lap = Math.floor(n / STAGES.length), [at, name] = STAGES[n % STAGES.length];
   return { at: at + lap * LAP, name, lap };
 }
-export const RIGHT = 5.75;
+export const RIGHT = 5.35;
 // Linker Rand der begehbaren Fahrbahn, bei der Raststätte weiter aussen
 export function leftEdge(run) {
   const p = run % LAP;
-  return -8.4 - 4.5 * smooth(REST[0] + 3, REST[0] + 24, p) * smooth(REST[1] - 6, REST[1] - 30, p);
+  return -7.94 - 4.96 * smooth(REST[0] + 3, REST[0] + 24, p) * smooth(REST[1] - 6, REST[1] - 30, p);
 }
