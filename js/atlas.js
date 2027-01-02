@@ -1,5 +1,5 @@
 // Alle Beschriftungen in einem einzigen Bild
-const F = '"Helvetica Neue",Helvetica,Arial,sans-serif', S = 1024, H = 1152;
+const F = '"Helvetica Neue",Helvetica,Arial,sans-serif', S = 1024, H = 1792;
 const R = {
   police: [960,798,64,21], crest: [960,819,64,21],
   rail: [960,736,64,48], sbb: [0,1024,360,64], ambulance: [368,1024,360,64], rescue: [736,1024,144,64],
@@ -8,12 +8,15 @@ const R = {
   trail: [0, 448, 1024, 96], prices: [0, 736, 192, 288], tank: [192, 736, 512, 64], rest: [192, 800, 512, 80], tunnel: [192, 880, 512, 64], gotthard: [192, 944, 384, 80],
   bus: [704, 792, 256, 48], sos: [704, 840, 96, 96], chevron: [800, 840, 96, 96], stau: [896, 840, 128, 96], bridge: [576, 944, 224, 80], eighty: [800, 936, 88, 88], rear: [888, 936, 136, 88],
 };
-const plates = {
-  kombi:'ZH 482 107', limo:'BE 386 409', suv:'GR 75 213', van:'AG 220 814',
-  tesla:'ZG 54 012', polizei:'ZH 117 009', ambulanz:'LU 144 027', bus:'VS 64 701',
-  microlino:'TI 93 288', t2:'UR 12 470', charleston:'VD 82 196', cybertruck:'SZ 81 356', lkw:'SO 92 416'
-};
-Object.keys(plates).forEach((key,i)=>{R["plate_"+key]=[128*(i%8),1088+32*Math.floor(i/8),128,32]});
+R.migros2=[0,1088,1024,96];
+R.coop2=[0,1184,1024,96];
+// Je ein 8 x 8 Raster für Front und Heck, beide mit derselben Nummer.
+const cantons='ZH BE LU UR SZ OW NW GL ZG FR SO BS BL SH AR AI SG GR AG TG TI VD VS NE GE JU'.split(' ');
+for(let i=0;i<64;i++){
+  const x=128*(i%8), y=1280+32*Math.floor(i/8);
+  R['plate'+i]=[x,y,128,32];
+  R['rearPlate'+i]=[x,y+256,128,32];
+}
 // Bildkoordinaten [u0, v0, u1, v1], v von unten, mit einem Pixel Rand
 export const uv = Object.fromEntries(Object.entries(R).map(([k, [x, y, w, h]]) => [k, [(x + 1) / S, 1 - (y + h - 1) / H, (x + w - 1) / S, 1 - (y + 1) / H]]));
 export const TRAIL_STEP = 96 / H;
@@ -54,26 +57,43 @@ export function drawAtlas() {
       g.fillStyle=accent;
       g.fillRect(0,0,7,96);
       g.fillRect(172,18,2,60);
-      t(title,90,50,key==='coop'?52:35,accent,'center',900);
-      t(line1,191,35,23,'#24221d','left',800);
-      t(line2,191,63,23,accent,'left',800);
-      g.save();g.translate(390,46);g.rotate(.28);
-      g.fillStyle=accent;g.beginPath();g.ellipse(0,0,22,30,0,0,7);g.fill();
-      g.fillStyle='#fff';g.beginPath();g.ellipse(0,0,19,27,0,0,7);g.fill();
-      g.fillStyle='#ffc42a';g.beginPath();g.arc(0,6,12,0,7);g.fill();g.restore();
+      t(title,90,50,title==='coop'?52:35,accent,'center',900);
+      g.textAlign='left'; g.font='900 25px '+F;
+      g.fillStyle='#211e1b'; g.fillText(line1,184,34,176);
+      g.fillStyle=accent; g.fillText(line2,184,64,176);
+      // Fliehendes Huhn mit weit aufgerissenen Augen.
+      g.save();g.translate(391,48);
+      const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+      for(const x of [-10,0,10]) dot(x,-24,8,'#d5211b');
+      dot(0,0,25,'#24201c');dot(0,0,23,'#fff');
+      for(const x of [-9,9]) {dot(x,-6,8,'#222');dot(x,-6,6,'white');dot(x+3,-6,3,'black')}
+      dot(1,10,10,'#ff9c00');dot(1,10,6,'#632016');
+      g.restore();
     });
   }
-  advert('migros','#fffaf1','#ef6200','MIGROS','Frisch gelegt.','Schnell weg.');
-  advert('coop','#fff3c4','#ec4710','coop','Freiland.','Freie Fahrt!');
+  advert('migros','#fffaf1','#ef6200','MIGROS','Poulet to go.','Es rennt sogar.');
+  advert('coop','#fff3c4','#ec4710','coop','Freiland, ja.','Autobahn, nein!');
+  advert('migros2','#fffaf1','#e65100','MIGROS','Grillwochen!','RENN, RÖBI!');
+  advert('coop2','#fff3c4','#d5350a','coop','Poulet gesucht.','Da! Fang es!');
   at('prices', '#0a0a0c', w => { g.fillStyle = '#c4121a'; g.fillRect(0, 0, w, 64); t('Chörbli', w / 2, 33, 40); [['Mais', '1.95'], ['Weizen', '2.10'], ['Würmli', '3.40'], ['Poulet', '-.--']].forEach(([a, p], i) => { t(a, 12, 94 + i * 54, 27, '#fff', 'left', 500); t(p, w - 10, 95 + i * 54, 33, '#ffb21a', 'right'); }); });
   at('tank', '#c4121a', (w, h) => t('CHÖRBLI TANK', w / 2, h / 2 + 2, 46)); at('rest', '#5e0a0e', (w, h) => t('Raststätte Chörbli', w / 2, h / 2 + 2, 52, '#ffe9c0'));
   at('tunnel', '#1b1d1f', (w, h) => t('GÜGGELITUNNEL', w / 2, h / 2 + 2, 46, '#ffd23c')); at('gotthard', '#00703c', (w, h) => { frame(w, h, 4); t('Gotthard', w / 2, h / 2 + 2, 46); }); at('bridge', '#fff', (w, h) => { g.strokeStyle = '#111'; g.lineWidth = 5; g.strokeRect(4, 4, w - 8, h - 8); t('Eierbrugg', w / 2, h / 2 + 2, 38, '#111'); });
-  for (const [key,number] of Object.entries(plates)) at('plate_'+key,'#25272b',()=>{
+  for(let i=0;i<64;i++) {
+    const canton=cantons[i%cantons.length], small=['AI','AR','UR','OW','NW','GL','JU'].includes(canton);
+    const digits=String(1000+(14831+i*7919)%(small?18000:820000));
+    const number=canton+'·'+digits.replace(/(\d{3})$/, ' $1');
+    at('plate'+i,'#171819',()=>{
+      g.fillStyle='#fff';g.beginPath();g.roundRect(3,3,122,25,4);g.fill();
+      g.fillStyle='#101012';g.font='bold 28px Arial,sans-serif';g.textAlign='center';
+      g.fillText(number,64,17,114);
+    });
+    at('rearPlate'+i,'#25272b',()=>{
     g.fillStyle='#fafaf7'; g.fillRect(3,3,122,26);
     g.fillStyle='#d3121b'; g.fillRect(7,8,15,16);
     g.fillStyle='#fff'; g.fillRect(13,10,3,12); g.fillRect(9,14,11,4);
     t(number,73,17,17,'#101317');
-  });
+    });
+  }
   at('bus', '#111', (w, h) => t('101  Gackerswil', w / 2, h / 2 + 1, 31, '#ffae1a')); at('sos', '#ff5a14', () => t('SOS', 48, 50, 40));
   at('chevron', '#f7d417', w => { g.fillStyle = '#111'; for (let i = 0; i < 2; i++) { const x = 8 + i * 42; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 24, 48); g.lineTo(x, 88); g.lineTo(x + 18, 88); g.lineTo(x + 42, 48); g.lineTo(x + 18, 8); g.fill(); } });
   at('stau', '#0a0a0a', (w, h) => { g.strokeStyle = '#ff2a1a'; g.lineWidth = 7; g.beginPath(); g.moveTo(w / 2, 8); g.lineTo(w - 24, 66); g.lineTo(24, 66); g.closePath(); g.stroke(); t('STAU', w / 2, 82, 20, '#ffd23c'); g.fillStyle = '#ffd23c'; for (const x of [46, 64, 82]) g.fillRect(x - 6, 48, 12, 8); });

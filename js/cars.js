@@ -98,7 +98,7 @@ function carMesh(b, s, fine, plate) {
       }
     }
   } } else { Z(1,rect(-.055,.055,.58,.597),2,1,CHROME,.01); Z(1,rect(-.009,.009,.526,.58),1,1,CHROME,.01); }
-  Z(1, (u, v) => [lerp(-.66, .66, u) * w * lerp(1, .92, v), lerp(.25, .37, v)], 8, 4, TRIM,.009); Z(1, rect(-.26, .26, .405, .505), 2, 1, SIGN, .02, plate);
+  Z(1, (u, v) => [lerp(-.66, .66, u) * w * lerp(1, .92, v), lerp(.25, .37, v)], 8, 4, TRIM,.009); Z(1, rect(-.16, .16, .41, .495), 2, 1, SIGN, .02, plate);
   for (const x of [-1, 1]) {
     const lamp = (a0, a1, b0, b1) => (u, v) => { const k = lerp(a0, a1, u); return [x * w * lerp(.42, .85, k), lerp(y0 + .02 + k * (s.electric?.092:.025), y1 - .02 + k * (s.electric?.07:.02), lerp(b0, b1, v))]; };
     Z(1, lamp(0, 1, 0, 1), 5, 2, LENS, .008); Z(1, lamp(.10, .34, .30, .84), 2, 2, BEAM, .016); Z(1, lamp(.44, .68, .30, .84), 2, 2, BEAM, .016); Z(1, lamp(.03, .97, .02, .14), 5, 1, DRL, .016); Z(1, rect(x * w * .55, x * w * .72, .27, .33), 2, 1, LENS, .012);
@@ -109,7 +109,7 @@ function carMesh(b, s, fine, plate) {
     b.ball(x * (w + .09), belt + .12, zc - .42, .10, .065, .06, PAINT, 8, 5); b.box(x * (w + .01), belt + .06, zc - .42, .12, .03, .05, TRIM); b.quad([x * (w + .02), belt + .08, zc - .485], [x * (w + .16), belt + .08, zc - .485], [x * (w + .16), belt + .16, zc - .485], [x * (w + .02), belt + .16, zc - .485], GLASS);
   }
   if(fine) finishCar(b,s,Z,X,rect);
-  Z(-1, rect(.26, -.26, belt - .42, belt - .32), 2, 1, SIGN, .014, plate); Z(-1, rect(-.7 * w, .7 * w, .25, .36), 4, 1, TRIM);
+  Z(-1, rect(.26, -.26, belt - .42, belt - .32), 2, 1, SIGN, .014, uv.rearPlate0); Z(-1, rect(-.7 * w, .7 * w, .25, .36), 4, 1, TRIM);
 }
 
 function lkwMesh(b, fine) {
@@ -119,7 +119,7 @@ function lkwMesh(b, fine) {
   b.box(0, .72, F - 4.2, 1.1, .3, 6.6, DARK); b.box(0, .62, F - 1.3, 2.3, .5, 1.9, DARK); for (const x of [-1, 1]) { b.box(x * 1.0, .72, F - 3.3, .42, .62, 1.0, GREY); }
   Z((u, v) => [lerp(-1.13, 1.13, u), lerp(1.98, 3.0, v)], 8, 2, GLASS, .01); b.box(0, 3.08, F + .1, 2.3, .16, .3, TRIM); Z(rect(-.92, .92, .92, 1.86), 6, 2, TRIM, .01);
   for (let i = 0; i < (fine ? 6 : 3); i++) { const y = 1.02 + i * (fine ? .14 : .28); b.box(0, y, F + .02, 1.74, .035, .05, fine ? GREY : DARK); } b.ball(0, 1.74, F + .03, .11, .11, .03, CHROME, 10, 5);
-  rbox(b, 0, .58, F - .12, 2.5, .52, .5, .08, PAINT, 2); b.box(0, .5, F + .135, 1.2, .22, .02, TRIM); b.quad([-.26, .62, F + .15], [.26, .62, F + .15], [.26, .73, F + .15], [-.26, .73, F + .15], SIGN, uv.plate_lkw);
+  rbox(b, 0, .58, F - .12, 2.5, .52, .5, .08, PAINT, 2); b.box(0, .5, F + .135, 1.2, .22, .02, TRIM); b.quad([-.16, .635, F + .15], [.16, .635, F + .15], [.16, .72, F + .15], [-.16, .72, F + .15], SIGN, uv.plate0);
   for (const x of [-1, 1]) {
     b.box(x * .97, .66, F + .13, .46, .22, .03, LENS); b.box(x * .88, .67, F + .15, .15, .13, .02, BEAM); b.box(x * 1.07, .67, F + .15, .13, .12, .02, BEAM); b.box(x * .97, .765, F + .15, .44, .025, .02, DRL); b.box(x * 1.12, 1.0, F + .01, .10, .05, .04, AMBER); b.box(x * .9, 3.62, F - .5, .16, .06, .1, AMBER);
     b.box(x * 1.42, 2.36, F - .22, .20, .72, .10, TRIM); b.box(x * 1.42, 1.80, F - .22, .20, .26, .10, TRIM); b.box(x * 1.32, 2.76, F - .22, .3, .04, .05, TRIM);
@@ -135,7 +135,7 @@ function lkwMesh(b, fine) {
 
 function busMesh(b, fine) {
   const F = 6.1, n = fine ? 3 : 2, S = [rbox(b, 0, 1.78, 0, 2.5, 2.9, 12.2, .2, PAINT, n, .3)], Z = (d, f, nu, nv, m, off, t) => patch(b, S, 2, d, f, nu, nv, m, off, t), X = (d, f, nu, nv, m, off) => patch(b, S, 0, d, f, nu, nv, m, off);
-  Z(1, rect(-1.14, 1.14, 1.22, 2.72), 8, 3, GLASS, .01);  Z(1, rect(-1.1, 1.1, .42, .62), 6, 1, TRIM, .008); Z(1, rect(-.26, .26, .66, .77), 1, 1, SIGN, .03, uv.plate_bus); b.ball(0, 1.02, F + .01, .1, .1, .03, CHROME, 8, 5);
+  Z(1, rect(-1.14, 1.14, 1.22, 2.72), 8, 3, GLASS, .01);  Z(1, rect(-1.1, 1.1, .42, .62), 6, 1, TRIM, .008); Z(1, rect(-.16, .16, .67, .755), 1, 1, SIGN, .03, uv.plate0); b.ball(0, 1.02, F + .01, .1, .1, .03, CHROME, 8, 5);
   for (const x of [-1, 1]) {
     Z(1, (u, v) => [x * lerp(.68, 1.17, u), lerp(.75, .98, v)], 3, 1, LENS, .012); Z(1, rect(x * .76, x * .90, .80, .93), 1, 1, BEAM, .022); Z(1, rect(x * .97, x * 1.10, .80, .93), 1, 1, BEAM, .022); Z(1, rect(x * .68, x * 1.16, .985, 1.01), 3, 1, DRL, .02);
     X(x, rect(-F + .3, F - .4, 1.62, 2.72), 10, 1, GLASS, .008); if (fine) for (let i = 0; i < 6; i++) X(x, rect(-F + 1.8 + i * 1.65, -F + 1.86 + i * 1.65, 1.62, 2.72), 1, 1, TRIM, .014); X(x, rect(-F + .3, F - .3, .4, .5), 4, 1, TRIM, .008);
@@ -172,7 +172,7 @@ function ambulance(b,fine){
   b.box(0,1.22,2.84,1.91,.13,.39,red);
   b.box(0,.835,3.095,1.11,.44,.06,TRIM);
   b.box(0,.405,3.074,1.98,.182,.099,DARK);
-  b.quad([-.255,.39,3.14],[.255,.39,3.14],[.255,.504,3.14],[-.255,.504,3.14],SIGN,uv.plate_ambulanz);
+  b.quad([-.16,.405,3.14],[.16,.405,3.14],[.16,.49,3.14],[-.16,.49,3.14],SIGN,uv.plate0);
   for(let i=0;i<4;i++) b.box(0,.68+i*.097,3.133,1.04,.014,.01,CHROME);
   b.quad([-.71,2.508,1.19],[.71,2.508,1.19],[.71,2.769,1.19],[-.71,2.769,1.19],LIT,uv.ambulance);
   b.box(0,2.825,1.14,1.34,.092,.05,red);
@@ -213,7 +213,7 @@ function ambulance(b,fine){
 
 SPEC.polizei={...SPEC.kombi,police:true};
 export function makeCars(gl, tick) {
-  const o = {}; for (const k of [...Object.keys(PARTS),'wheel','classic','dark','heavy']) o[k] = [1, 0].map(f => { const b = new Builder(); k==='ambulanz' ? ambulance(b,f) : special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f, uv["plate_"+k]) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : f ? wheelDetail(b,k) : wheelMesh(b);
+  const o = {}; for (const k of [...Object.keys(PARTS),'wheel','classic','dark','heavy']) o[k] = [1, 0].map(f => { const b = new Builder(); k==='ambulanz' ? ambulance(b,f) : special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f, uv.plate0) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : f ? wheelDetail(b,k) : wheelMesh(b);
     if (f && PARTS[k] && !SPEC[k]) finishSpecial(b,k);
     return b.mesh(gl).instanced(PARTS[k] ? 48 : (f ? 256 : 384)); });
   return o;

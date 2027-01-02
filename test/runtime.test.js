@@ -182,3 +182,31 @@ test("Kein Ausweichen bei verdeckter Sicht, zu wenig Zeit oder belegten Spuren",
   g.avoidChicken(v);
   assert.equal(v.tx, null);
 });
+
+import { Rig } from "../js/chicken.js";
+import { STRIDE } from "../js/game.js";
+
+test("Fuss bleibt beim Auftreten am Boden und die Gelenke bleiben verbunden", () => {
+  const rig = new Rig();
+  const o = {x:0,y:0,z:0,rx:0,ry:0,rz:0,s:1.12};
+  for(let i=0; i<360; i++) {
+    const phase=i*Math.PI/180;
+    o.z=-phase/STRIDE;
+    rig.update(o,phase,4.8,false,i/60,1/60,0,false);
+    const foot=rig.b[9], shin=rig.b[7];
+    if(phase < .15*o.s*STRIDE) {
+      assert.ok(Math.abs(foot[13])<1e-5);
+      assert.ok(Math.abs(foot[14]+.075*o.s)<1e-5);
+    }
+    for(let j=0;j<3;j++) {
+      const joint=shin[12+j]-.105*shin[4+j]-.012*shin[8+j];
+      assert.ok(Math.abs(joint-foot[12+j]-.009*foot[4+j])<1e-5);
+    }
+  }
+});
+
+test("64 aufeinanderfolgende Autos erhalten verschiedene Kontrollschilder", () => {
+  const g = new Game(()=>{});
+  const ids = Array.from({length:64},()=>g.spawn(g.lanes[1],-80,["kombi"]).plate);
+  assert.equal(new Set(ids).size,64);
+});

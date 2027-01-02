@@ -1,3 +1,4 @@
+import { STRIDE } from './game.js';
 // Das Huhn: weicher Körper mit aufgelegten Federn als echte kleine Flächen. Schnabel zeigt nach -z.
 import { Builder, M, mat4 } from './gl.js';
 import { clamp, lerp, smooth, damp, rng } from './util.js';
@@ -62,15 +63,44 @@ export function makeBeak(gl) {
 
 // Skelett: berechnet die Knochenmatrizen
 export class Rig {
-  constructor() { this.m = new Float32Array(16 * BONES); this.b = Array.from({ length: BONES }, (_, i) => this.m.subarray(i * 16, i * 16 + 16)); this.t = new Float32Array(16); this.flap = 0; this.air = 0; }
+  constructor() { this.m = new Float32Array(16 * BONES); this.b = Array.from({ length: BONES }, (_, i) => this.m.subarray(i * 16, i * 16 + 16)); this.t = new Float32Array(16); this.root = new Float32Array(16); this.heading = 0; this.air = 0; }
   // o: Ort, Drehung rx ry rz und Massstab des ganzen Huhns; ph: Schrittphase
   update(o, ph, speed, air, time, dt, turn, dead) {
-    const B = this.b, t = this.t, set = (i, p, ...a) => mat4.mul(B[i], B[p], mat4.trs(t, ...a)); this.air = damp(this.air, air || dead ? 1 : 0, 14, dt); const A = this.air, w = 1 - A, st = clamp(speed / 5, 0, 1.3), s = Math.sin(ph), bob = Math.abs(Math.cos(ph)) * .012 * w;
-    mat4.trs(B[0], o.x, o.y, o.z, o.rx, o.ry, o.rz, o.s); mat4.mul(B[0], new Float32Array(B[0]), mat4.trs(t, 0, bob, 0, -.10 * st * w + .12 * A, turn * .5, s * .05 * w - turn * .4));
+    const B = this.b, t = this.t, set = (i, p, ...a) => mat4.mul(B[i], B[p], mat4.trs(t, ...a)); this.air = damp(this.air, air || dead ? 1 : 0, 14, dt); const A = this.air, w = 1 - A, st = clamp(speed / 5, 0, 1.3), s = Math.sin(ph), bob = (.009 - .009 * Math.cos(2 * (ph - .41))) * w;
+    this.heading = damp(this.heading, dead ? 0 : -turn, 15, dt);
+    mat4.trs(this.root, o.x, o.y, o.z, o.rx, o.ry + this.heading, o.rz, o.s);
+    mat4.mul(B[0], this.root, mat4.trs(t, 0, bob - .019*w, 0, -.075*st*w + .12*A, turn*.18, s*.038*w - turn*.095));
     // Der Kopf bleibt beim Schritt kurz stehen und ruckt dann nach
     const jerk = (Math.sin(ph * 2) + .3 * Math.sin(ph * 4)) * .5 * w; set(1, 0, 0, .31, -.11 - jerk * .018, -.10 * jerk + .22 * st * w + .3 * A, -turn * .3, 0); set(2, 1, 0, .158, -.06, .12 * jerk - .14 * st * w - .25 * A, Math.sin(time * .9) * .12 * w, 0);
     const f = A > .02 ? Math.sin(time * 38) * .75 + .75 : 0, idle = .05 + Math.sin(ph * 2) * .03; set(3, 0, -.092, .345, -.062, 0, -.15 * A, -(idle + f * A)); set(4, 0, .092, .345, -.062, 0, .15 * A, idle + f * A);
-    for (const [i, x, q] of [[5, -1, ph], [6, 1, ph + Math.PI]]) { const sw = Math.sin(q), up = Math.max(0, Math.cos(q)), th = sw * .62 * st * w + .55 * A, kn = (-.15 - up * .95 * st) * w - 1.0 * A; set(i, 0, x * .052, .222, .008, th, 0, 0); set(i + 2, i, 0, -.10, .01, kn, 0, 0); set(i + 4, i + 2, 0, -.105, -.012, -th - kn + (up * .55 * st) * w - .7 * A + .1 * st * w, x * -.08, 0); }
+    // Fussbahn im Laufkoordinatensystem. Während des Kontakts kompensiert
+    // die Rückwärtsbewegung genau den Vortrieb. Danach über die Zehen abrollen.
+    const cycle = Math.PI*2, contact = .15 * o.s * STRIDE;
+    const upper = Math.hypot(.1,.01), lower = Math.hypot(.105,.012);
+    for (let i=5; i<=6; i++) {
+      const side = i===5 ? -1 : 1;
+      const q = (ph + (i-5)*Math.PI) % cycle;
+      const swing = clamp((q-contact)/(cycle-contact));
+      const arc = Math.sin(Math.PI*swing);
+      const roll = -.85*Math.sin(2*Math.PI*swing)*arc - .42*Math.sin(Math.PI*clamp(swing*4));
+      const pitch = roll*w - .84*A;
+      const reach = q<contact ? q/contact : 1-smooth(.09,.86,swing);
+      const z = lerp((reach-.5)*.15, .073, A);
+      const lift = (.048+.014*st)*arc*arc + .062*Math.max(0,-Math.sin(roll)) + .024*Math.max(0,Math.sin(roll));
+      const y = .009 + lerp(lift,.066,A);
+      const hipY = .185 + bob + side*.004*s*w;
+      // Zweigliedrige inverse Kinematik mit nach hinten gerichtetem Sprunggelenk.
+      const dy = hipY-y, dist = Math.hypot(dy,z);
+      const tilt = Math.atan2(-z,dy);
+      const thigh = tilt - Math.acos(clamp((upper*upper+dist*dist-lower*lower)/(2*upper*dist),-1,1)) + Math.atan2(.01,.1);
+      const shin = tilt + Math.acos(clamp((lower*lower+dist*dist-upper*upper)/(2*lower*dist),-1,1)) - Math.atan2(.012,.105);
+      mat4.mul(B[i],this.root,mat4.trs(t,side*.047,hipY,0,thigh,0,0));
+      set(i+2,i,0,-.10,.01,shin-thigh,0,0);
+      // Pivot durch den Zehenansatz statt durch die Strassenoberfläche.
+      const foot = B[i+4];
+      mat4.mul(foot,this.root,mat4.trs(t,side*.047,y,z,pitch,-side*.095,0));
+      for (let j=0;j<3;j++) foot[12+j] -= .009*foot[4+j];
+    }
     return this.m;
   }
 }

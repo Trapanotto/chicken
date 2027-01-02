@@ -105,22 +105,30 @@ export class Sound {
       const tone = c.createOscillator(),
         level = c.createGain(),
         pan = c.createStereoPanner?.();
-      tone.type = "triangle";
+      tone.setPeriodicWave(c.createPeriodicWave(
+        new Float32Array(9), new Float32Array([0,1,.62,.46,.21,.13,.11,.065,.04])
+      ));
       level.gain.value = 0;
       tone.connect(level);
       if (pan) level.connect(pan).connect(this.out);
       else level.connect(this.out);
       tone.start();
-      this.alert = { tone, level, pan };
+      this.alert = { tone, level, pan, start:t };
     }
     const { tone, level, pan } = this.alert,
       dz = game.z - car.z;
-    const pitch = car.kind === "ambulanz" ? (game.t % .76 < .38 ? 523 : 698) : (game.t % 1 < .5 ? 440 : 587);
+    // Schweizer Wechselklanghorn: zwei Tonpaare und eine kurze Pause.
+    const rescue = car.kind === "ambulanz";
+    const beat = rescue ? .64 : .7;
+    const phase = (t - this.alert.start) % (4*beat + .24);
+    const low = rescue ? 450 : 405;
+    const pitch = Math.floor(phase / beat) % 2 ? low * 4/3 : low;
+    const envelope = phase >= beat*4 ? 0 : Math.min(1,(beat-phase%beat)/.065);
     const doppler = 343 / (343 - ((car.v - game.vz) * dz) / distance);
-    tone.frequency.setTargetAtTime(pitch * doppler, t, 0.014);
+    tone.frequency.setTargetAtTime(pitch * doppler, t, 0.003);
     const volume =
-      0.26 * (1 - distance / 100) ** 2 * (dz < 0 ? Math.exp(dz / 7) : 1);
-    level.gain.setTargetAtTime(volume, t, 0.04);
+      0.23 * envelope * (1 - distance / 100) ** 2 * (dz < 0 ? Math.exp(dz / 7) : 1);
+    level.gain.setTargetAtTime(volume, t, 0.016);
     pan?.pan.setTargetAtTime(
       clamp((car.x - game.x) / distance, -0.94, 0.94),
       t,

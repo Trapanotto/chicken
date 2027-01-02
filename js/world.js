@@ -64,7 +64,7 @@ export function makeWorld(gl, dens = 1) {
     if (has(426)) gantry(426, [[-5.4, 2.3, 1.72, uv.stau, LED], [1.9, 2.3, 1.72, uv.stau, LED], [-1.75, 1.6, 1.6, uv.eighty, LED], [14, 5.2, 1.95, uv.zurich, LIT]]); if (has(590)) gantry(590, [...DK.map(q => q.slice(0, 3)), [14, 6.2, 1.0, uv.rest, LIT]]); if (has(960)) gantry(960, [...DK.map(q => q.slice(0, 3)), [14, 5.6, 1.17, uv.gotthard, LIT]]);
     for (const [x, y, p, t] of [[29.5, 5.4, 112, uv.hike], [30, 5.4, 555, uv.poulet], [-16, 4.6, 578, uv.poulet], [29.5, 5.4, 868, uv.hike], [-16.5, 4.8, 1222, uv.hike]]) if (has(p)) { board(x, y, p - .2, 7.6, 3.8, t, LIT); b.box(x, y, -p, 7.9, 4.1, .3, DARK); for (const o of [-2.6, 2.6]) { b.box(x + o, y / 2 - .5, -p - .1, .25, y + .6, .25, STEEL); b.box(x + o * .7, y + 2.5, -p + .8, .6, .08, .2, COOL); glow(x + o * .7, y + 2.4, p - .9, .8, COLD); } }
     // Fiktive Kampagnen mit denselben Motiven wie auf den Aufliegern.
-    for(const [x,p,t] of [[-17,79,uv.migros],[-17,194,uv.coop],[-17,614,uv.migros],[-17,897,uv.coop]]) {
+    for(const [x,p,t] of [[-17,79,uv.migros],[-17,194,uv.coop],[-17,614,uv.migros2],[-17,897,uv.coop2]]) {
       if(!has(p)) continue;
       const y=4.8;
       for(const dx of [-3.4,3.4]) b.box(x+dx,1.75,-p,.22,4.4,.23,STEEL);

@@ -41,7 +41,10 @@ void main(){vec3 p=aP,n=aN;vT=vec4(1.,1.,1.,0.);
  if(uMode==1){p*=iC.xyy;float c=cos(iC.z),s=sin(iC.z);p.yz=vec2(p.y*c-p.z*s,p.y*s+p.z*c);n.yz=vec2(n.y*c-n.z*s,n.y*s+n.z*c);if(iC.x<0.)n.x=-n.x;c=cos(iA.w);s=sin(iA.w);p.xz=vec2(p.x*c+p.z*s,p.z*c-p.x*s);n.xz=vec2(n.x*c+n.z*s,n.z*c-n.x*s);p+=iA.xyz;vT=iB;}
  else if(uMode==2){mat4 b=uB[int(aM.w+.5)];p=(b*vec4(p,1.)).xyz;n=normalize(mat3(b)*n);}
  else p.z+=uZ;
- vP=p;vN=n;vC=aC;vM=vec4(aM.x/255.,aM.y/255.*16.,aM.z,uMode==1?(int(aM.z+.5)==9?iC.w:aM.w):0.);vU=aU;gl_Position=uVP*vec4(p,1.);}`;
+ vP=p;vN=n;vC=aC;vM=vec4(aM.x/255.,aM.y/255.*16.,aM.z,uMode==1?(int(aM.z+.5)==9?mod(iC.w,2.):aM.w):0.);vU=aU;
+ // Unterste Atlaszeilen: pro Fahrzeug dieselbe Nummer auf Front und Heck.
+ if(uMode==1 && aM.z==2. && aU.y<.286){float id=floor(iC.w*.5);vU+=vec2(mod(id,8.)/8.,-floor(id/8.)/56.);}
+ gl_Position=uVP*vec4(p,1.);}`;
 export const FS_DEPTH = `void main(){}`;
 export const FS_SOLID = COMMON + LIGHT + `
 in vec3 vP,vN;in vec4 vC,vM,vT;in vec2 vU;out vec4 o;uniform sampler2D tA;uniform int uFP;

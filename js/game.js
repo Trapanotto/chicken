@@ -31,6 +31,7 @@ const JAM_KINDS = ['microlino','charleston','tesla','t2','cybertruck','kombi', '
 const GAPS = [-3.44, .8];
 const FORM = 262; // Stau bildet sich, solange das Huhn im Tunnel ist
 const EXIT_X = -11.2, PARK_X = -17.4;
+export const STRIDE = 5.15; // Schrittphase in Radiant pro Meter
 const WALK = 4.8, RUN = 7.2, SLOW = 2.6;
 export const HEAPS = [34, 56, 78, 100, 122, 142].map((d, i) => ({ x: i % 2 ? -11.9 : -10.4, at: REST[0] + d }));
 
@@ -41,8 +42,8 @@ export class Game {
     this.on = on; this.cars = []; this.far = []; this.pool = [];
     this.lanes = LANES.map(l => ({ ...l, v0: l.v, next: 0, head: null }));
     this.keys = { up: false, down: false, left: false, right: false, flap: false };
-    this.t = 0; this.best = 0; this.mode = 'intro'; this.heaps = HEAPS.map(() => true); this.heapLap = 0;
-    for (let i = 0; i < 9; i++) this.far.push({ kind: pick(i % 3 ? ['microlino','charleston','tesla','t2','cybertruck','kombi', 'suv', 'limo', 'van'] : ['lkw', 'bus']), x: [17.4, 13.7, 10.2][i % 3], v: [23, 29, 34][i % 3], z: -i * 48 + rand(-10, 10), spin: 0, tint: Math.random() });
+    this.plateId = Math.floor(Math.random()*64); this.t = 0; this.best = 0; this.mode = 'intro'; this.heaps = HEAPS.map(() => true); this.heapLap = 0;
+    for (let i = 0; i < 9; i++) this.far.push({ plate:this.plateId++ % 64, kind: pick(i % 3 ? ['microlino','charleston','tesla','t2','cybertruck','kombi', 'suv', 'limo', 'van'] : ['lkw', 'bus']), x: [17.4, 13.7, 10.2][i % 3], v: [23, 29, 34][i % 3], z: -i * 48 + rand(-10, 10), spin: 0, tint: Math.random() });
     for (const f of this.far) f.L = KINDS[f.kind].L;
     this.reset(); this.mode = 'intro';
   }
@@ -88,7 +89,7 @@ export class Game {
     }
     const kind = pick(kinds), k = KINDS[kind], v = this.pool.pop() || {};
     return this.cars[this.cars.push(Object.assign(v, {
-      kind, L: k.L, w: k.w, truck: !!k.truck, boxes: k.boxes, lane, z, v: lane.v, tint: Math.random(), skin: Math.floor(Math.random() * 3), spin: rand(0, 6),
+      kind, plate: this.plateId++ % 64, L: k.L, w: k.w, truck: !!k.truck, boxes: k.boxes, lane, z, v: lane.v, tint: Math.random(), skin: Math.floor(Math.random() * 3), spin: rand(0, 6),
       x: lane.x + (kind === 'moto' ? rand(-1, 1) : rand(-.22, .22) * (k.truck ? .5 : 1)), tx: null, dodge: null, steer: 0, brake: 0, acc: 0,
       passed: false, rear: false, honk: false, warn: false, over: null, jam: false, go: false, park: false, filt: false, roofed: false, exit: 0, enter: 0, tried: false, gap0: 3, vt: 0,
     })) - 1];
@@ -120,7 +121,7 @@ export class Game {
   stepIntro(dt) {
     this.vz = -3.6;
     this.z += this.vz * dt;
-    this.phase += dt * 3.6 * 3.1;
+
     if (this.z <= -LAP) {
       this.z += LAP;
       for (const v of this.cars) v.z += LAP;
@@ -153,6 +154,7 @@ export class Game {
     }
     const delta = (this.aim ?? middle.x) - this.x;
     this.vx = damp(this.vx, clamp(delta * 6, -4.8, 4.8), 20, dt);
+    this.phase += Math.hypot(this.vz,this.vx) * dt * STRIDE;
     this.x += this.vx * dt;
     if (Math.abs(delta) < .002 && Math.abs(this.vx) < .02) {
       this.x = this.aim ?? middle.x;
@@ -176,7 +178,7 @@ export class Game {
       if (this.y <= this.ground && this.vy <= 0) { this.y = this.ground; this.air = false; this.cool = .28; this.on('land', { roof: this.y > 0 }); }
     }
     this.cool -= dt; if (this.want > 0) { this.want -= dt; if (!this.air && this.cool <= 0) this.flap(); }
-    const p0 = Math.floor(this.phase / Math.PI); this.phase += -this.vz * dt * 3.1; if (!this.air && Math.floor(this.phase / Math.PI) !== p0) this.on('step');
+    const p0 = Math.floor(this.phase / Math.PI); this.phase += Math.hypot(this.vz,this.vx) * dt * STRIDE; if (!this.air && Math.floor(this.phase / Math.PI) !== p0) this.on('step');
     this.comboT -= dt; if (this.comboT <= 0) this.combo = 1;
     // Körner aufpicken
     const lap = Math.floor((this.run + 300) / LAP); if (lap !== this.heapLap) { this.heapLap = lap; this.heaps.fill(true); }
