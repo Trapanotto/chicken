@@ -1,6 +1,7 @@
 // Alle Beschriftungen in einem einzigen Bild
 const F = '"Helvetica Neue",Helvetica,Arial,sans-serif', S = 1024;
 const R = {
+  police: [960,798,64,21], crest: [960,819,64,21],
   rail: [960,736,64,48], sbb: [960,784,64,14],
   zurich: [0, 0, 512, 192], other: [512, 0, 512, 192], poulet: [0, 192, 512, 256], hike: [512, 192, 512, 256],
   migros: [0,544,1024,96], coop: [0,640,1024,96],
@@ -17,6 +18,11 @@ export function drawAtlas() {
   const t = (s, x, y, px, col = '#fff', al = 'center', wt = 700) => { g.font = `${wt} ${px}px ${F}`; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y); };
   const frame = (w, h, l = 5) => { g.strokeStyle = '#fff'; g.lineWidth = l; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 14); g.stroke(); };
   const up = (x, y, s) => { g.strokeStyle = '#fff'; g.lineWidth = s * .2; g.beginPath(); g.moveTo(x, y + s); g.lineTo(x, y - s * .8); g.moveTo(x - s * .45, y - s * .3); g.lineTo(x, y - s * .85); g.lineTo(x + s * .45, y - s * .3); g.stroke(); };
+  at('police','#112f59',()=>t('POLIZEI',32,11,14,'#fff','center',900));
+  at('crest','#f04a15',()=>{
+    g.fillStyle='#de111b';g.fillRect(22,1,20,19);
+    g.fillStyle='#fff';g.fillRect(30,3,4,15);g.fillRect(25,8,14,5);
+  });
   at('rail','#ed0014',()=>{
     g.strokeStyle='#fff'; g.lineWidth=5;
     g.stroke(new Path2D('M8 24H56 M21 11L8 24L21 37 M43 11L56 24L43 37 M32 9V39'));

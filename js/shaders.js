@@ -58,6 +58,7 @@ void main(){vec3 C=vC.rgb*vC.rgb,P=vP,V=uCam-P;float D=length(V);V/=D;vec3 N=nor
  if(k==1)C*=vT.rgb;
  else if(k==2){vec2 q=vU;if(vM.w>.5)q.y-=vT.w*.09375;C=texture(tA,q).rgb;C=C*C;em=C*e*(.35+.65*uDark);}
  else if(k==8)em=C*C*e*(.55+.45*uDark);
+ else if(k==11||k==12)em=vec3(.025,.33,3.8)*max(0.,vT.w*(k==11?-1.:1.));
  else if(k==9)em=C*e*(.35+2.*vM.w);
  else if(k==0)em=C*e*(.25+.75*uDark);
  else if(k>=3&&k<=7){vec2 q=k==7?P.xz+P.y*vec2(.8,-.6):k==5?P.xz:abs(N.y)>.6?P.xz:abs(N.x)>.6?P.zy:P.xy;float n=texture(tN,q*(k==7?.004:.19)).r,m=texture(tN,q*(k==7?.021:.031)+.3).g;

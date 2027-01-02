@@ -503,6 +503,7 @@ function view(dt) {
       2.5,
       dt,
     ) * smooth(0, 0.5, f);
+  snd.siren(g);
   snd.ambience(
     g.noise || 0,
     wx.snowing ? 0 : clamp(wx.now.rain * (1 - wx.now.snow), 0, 1.5),

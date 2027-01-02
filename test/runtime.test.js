@@ -118,3 +118,16 @@ test("Fahrzeugtypen haben Räder, Licht und passende Kollisionskörper", async (
     assert.ok(!game.hitBy(v));
   }
 });
+
+test("Einsatzwagen fährt auf der rechten Spur und belegt einen regulären Platz", () => {
+  const g = new Game(() => {});
+  g.start();
+  const cars = g.cars.filter(v => v.kind === "polizei");
+  assert.equal(cars.length, 1);
+  assert.equal(cars[0].lane, g.lanes[2]);
+  assert.ok(cars[0].v > 0);
+  assert.equal(cars[0].z, -117);
+  assert.notEqual(g.spawn(g.lanes[2], -440).kind, "polizei");
+  g.t = g.nextPolice;
+  assert.equal(g.spawn(g.lanes[2], -540).kind, "polizei");
+});

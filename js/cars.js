@@ -62,6 +62,25 @@ function carMesh(b, s, fine) {
   const hb = w * .90, ht = w * .74, G = [[zc, 0], [rs, 1], [rs - .3, 1.02], [-.12, 1.03], [-.20, 1.03], ...(s.re < -1.4 ? [[-1.02, 1.02], [-1.10, 1.02]] : []), [re, .98], [rb, 0]], roofH = roof - belt;
   const gr = G.map(([z, k]) => { const y = belt - .02 + roofH * k, e = k ? 0 : 1, bb = belt - .03, pt = [[hb, bb], [lerp(lerp(hb, ht, .45) + .02, hb * .985, e), lerp(bb, y, .5)], [lerp(ht + .035, hb * .95, e), y - .085 * (1 - e)], [lerp(ht - .05, hb * .87, e), y - .012 * (1 - e)], [lerp(ht * .5, hb * .45, e), y + .012], [0, y + .022]]; return [...pt.map(q => [q[0], q[1], z]), ...pt.slice(0, -1).reverse().map(q => [-q[0], q[1], z])]; });
   const last = G.length - 2; b.loft(gr, (i, j) => { const q = j < 5 ? j : 9 - j; if (i === 0 || i === last) return q >= 3 ? (i && s.panel ? PAINT : GLASS) : q === 2 ? PAINT : TRIM; if (q >= 2) return s.electric && q>=3 ? GLASS : PAINT; if (s.panel && i > 2) return PAINT; return i === 3 || (last > 6 && i === 5) ? TRIM : GLASS; });
+  if (s.police) {
+    const orange=M(0xff4712,.26,{e:.32}), yellow=M(0xddff3c,.2,{e:.55});
+    b.box(0,1.515,-.17,1.34,.06,.28,TRIM);
+    b.box(0,1.59,-.17,.58,.105,.255,WHITE);
+    for(const side of [-1,1]){
+      const blue=M([.018,.24,1],.15,{k:side<0?11:12});
+      b.box(side*.474,1.595,-.17,.388,.117,.26,blue);
+      b.box(side*.26,.564,2.316,.122,.046,.04,blue);
+      const stripe=(a,c,y,h,m,d,t)=>patch(b,body,0,side,rect(a,c,y,y+h),6,2,m,d,t);
+      stripe(-2.09,2,.54,.27,orange,.014);
+      stripe(-2.09,2,.816,.047,yellow,.017);
+      stripe(-.56,.56,.538,.286,LIT,.027,side>0?[uv.police[2],uv.police[1],uv.police[0],uv.police[3]]:uv.police);
+      for(let i=0;i<3;i++)patch(b,body,0,side,(u,v)=>[-1.95+i*.38+u*.155+v*.154,.55+v*.25],2,2,yellow,.023);
+      patch(b,body,2,side,rect(-.7,.7,.711,.882),10,5,orange,.012);
+    }
+    patch(b,body,2,1,rect(-.49,.49,.744,.889),10,5,LIT,.029,uv.police);
+    patch(b,body,2,-1,rect(.48,-.48,.706,.889),8,3,LIT,.029,uv.police);
+    b.quad([-.281,1.539,-.033],[.281,1.539,-.033],[.281,1.65,-.033],[-.281,1.65,-.033],LIT,uv.crest);
+  }
   // Radkästen
   for (const z of ax) for (const x of [-1, 1]) { const c = b.v(x * (w + .003), r, z, x, 0, 0, WELL), n = 14; for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; b.v(x * (w + .003), Math.max(.17, r + Math.sin(a) * (r + .06)), z + Math.cos(a) * (r + .06), x, 0, 0, WELL); if (i) b.i.push(c, c + i, c + i + 1); } }
   const Z = (d, f, nu, nv, m, off, t) => patch(b, body, 2, d, f, nu, nv, m, off, t), X = (d, f, nu, nv, m, off) => patch(b, body, 0, d, f, nu, nv, m, off);
@@ -131,6 +150,7 @@ export const PAINTS = [[.62, .64, .67], [.03, .035, .042], [.78, .78, .76], [.30
 export const TRUCK_PAINTS = [[.03, .11, .30], [.72, .72, .70], [.38, .02, .02], [.02, .16, .10], [.60, .25, .02]];
 
 // Je Art zwei Netze: nah und fern
+SPEC.polizei={...SPEC.kombi,police:true};
 export function makeCars(gl, tick) {
   const o = {}; for (const k of [...Object.keys(PARTS),'wheel']) o[k] = [1, 0].map(f => { const b = new Builder(); special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : wheelMesh(b, f); return b.mesh(gl).instanced(k === 'wheel' ? (f ? 160 : 320) : 40); });
   return o;
@@ -151,3 +171,5 @@ export const PARTS = {
   bus: { wheels: w4(1.09, .5, [3.6, -3], .36), lamp: [.93, .87, 6.16, 1], tail: [1.08, 1.25, -6.15, .4] },
   moto: { wheels: [[0, .31, .84, .13], [0, .31, -.68, .19]], lamp: [0, .96, .92, 1.1], tail: [0, .92, -.96, .3] },
 };
+
+PARTS.polizei = PARTS.kombi;

@@ -77,6 +77,56 @@ export class Sound {
     source.start();
     return gain.gain;
   }
+  // Die Tonhöhe folgt der Relativgeschwindigkeit beim Vorbeifahren.
+  siren(game) {
+    if (!this.ctx || !this.on) return;
+    const c = this.ctx,
+      t = c.currentTime;
+    let car = null,
+      distance = 100;
+    if (game.mode === "run")
+      for (const v of game.cars) {
+        if (v.kind !== "polizei" || v.v < 3) continue;
+        const d = Math.hypot(game.z - v.z, game.x - v.x, 2);
+        if (d < distance) {
+          distance = d;
+          car = v;
+        }
+      }
+    if (!car) {
+      if (this.alert) {
+        this.alert.level.gain.setTargetAtTime(0, t, 0.055);
+        this.alert.tone.stop(t + 0.36);
+        this.alert = null;
+      }
+      return;
+    }
+    if (!this.alert) {
+      const tone = c.createOscillator(),
+        level = c.createGain(),
+        pan = c.createStereoPanner?.();
+      tone.type = "triangle";
+      level.gain.value = 0;
+      tone.connect(level);
+      if (pan) level.connect(pan).connect(this.out);
+      else level.connect(this.out);
+      tone.start();
+      this.alert = { tone, level, pan };
+    }
+    const { tone, level, pan } = this.alert,
+      dz = game.z - car.z;
+    const pitch = game.t % 1 < 0.5 ? 440 : 587;
+    const doppler = 343 / (343 - ((car.v - game.vz) * dz) / distance);
+    tone.frequency.setTargetAtTime(pitch * doppler, t, 0.014);
+    const volume =
+      0.26 * (1 - distance / 100) ** 2 * (dz < 0 ? Math.exp(dz / 7) : 1);
+    level.gain.setTargetAtTime(volume, t, 0.04);
+    pan?.pan.setTargetAtTime(
+      clamp((car.x - game.x) / distance, -0.94, 0.94),
+      t,
+      0.04,
+    );
+  }
   ambience(traffic, rain, tunnel) {
     if (!this.ctx || !this.on || this.next > this.ctx.currentTime) return;
     const t = this.ctx.currentTime;

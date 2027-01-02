@@ -12,6 +12,7 @@ export const KINDS = {
   t2: car(4.54,.89,1.26,1.99,1.91),
   cybertruck: car(5.7,1.04,1.14,1.8,1.56),
   tesla: car(4.72,.93,.86,1.44,1.05),
+  polizei: car(4.6,.92,.98,1.62,.68),
   kombi: car(4.6, .92, .98, 1.48, .68),
   limo: car(4.8, .93, .96, 1.43, .63),
   suv: car(4.7, .96, 1.12, 1.68, .78),
@@ -55,8 +56,8 @@ export class Game {
       shake: 0, wind: 0, push: 0, pushV: 0,
       jam: { lap: -1, on: false, rel: 0, shut: 0, shutT: 0, filt: 1.5, horn: 2, n: 0 }, rest: { lap: 0, t: 0, n: 0, exits: 0 },
     });
-    this.heaps.fill(true); this.heapLap = 0;
-    this.lanes.forEach((l, i) => { l.v = l.v0; l.next = 0; l.head = null; for (let d = 85 + ((i + 2) % this.lanes.length) * 32; d < 400; d += rand(55, 105)) if (this.busy(l, this.z - d) < 2) this.spawn(l, this.z - d); });
+    this.nextPolice = this.t + 8; this.heaps.fill(true); this.heapLap = 0;
+    this.lanes.forEach((l, i) => { l.v = l.v0; l.next = 0; l.head = null; for (let d = 85 + ((i + 2) % this.lanes.length) * 32; d < 400; d += rand(55, 105)) if (this.busy(l, this.z - d) < 2) this.spawn(l, this.z - d, i===2 && d===117 ? ['polizei'] : l.kinds); });
   }
   start() { this.reset(); for (const v of this.cars) v.v *= .92; this.mode = 'run'; this.on('start'); }
   get difficulty() { return 1 - Math.exp(-this.run / 1050); }
@@ -64,6 +65,11 @@ export class Game {
   get lapPos() { return this.run % LAP; }
 
   spawn(lane, z, kinds = lane.kinds) {
+    // Bestehenden Verkehrsplatz nutzen, damit die freie Spur erhalten bleibt.
+    if (kinds === lane.kinds && lane === this.lanes[2] && this.t >= this.nextPolice) {
+      kinds = ['polizei'];
+      this.nextPolice = this.t + rand(17, 28);
+    }
     const kind = pick(kinds), k = KINDS[kind], v = this.pool.pop() || {};
     return this.cars[this.cars.push(Object.assign(v, {
       kind, L: k.L, w: k.w, truck: !!k.truck, boxes: k.boxes, lane, z, v: lane.v, tint: Math.random(), skin: Math.floor(Math.random() * 3), spin: rand(0, 6),
@@ -269,7 +275,7 @@ export class Game {
       v.z += v.v * dt; v.spin += v.v * dt;
       const front = v.z + v.L / 2, back = v.z - v.L / 2, dx = Math.abs(v.x - this.x), gap = dx - v.w - .11, stuck = solid(v);
       if (run && !stuck && this.hitBy(v)) { this.kill(v); run = false; }
-      if (!v.honk && run && this.z - front < 48 && this.z - front > 20 && gap < .2) { v.honk = true; if (Math.random() < .55) this.on('horn', v); }
+      if (v.kind !== 'polizei' && !v.honk && run && this.z - front < 48 && this.z - front > 20 && gap < .2) { v.honk = true; if (Math.random() < .55) this.on('horn', v); }
       if (!v.passed && front > this.z) {
         v.passed = true; if (stuck) v.rear = true; else {
           const big = v.truck ? 1 : .55, dir = Math.sign(this.x - v.x) || 1; this.wind = Math.max(this.wind, big * clamp(1 - gap / 5)); this.shake = Math.max(this.shake, (v.truck ? .7 : .36) * clamp(1 - gap / 3)); this.pushV += dir * big * clamp(1 - gap / 2.5) * 3.2;
