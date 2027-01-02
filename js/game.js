@@ -16,13 +16,12 @@ export const KINDS = {
   moto: { L: 2.1, w: .36, boxes: [[-.36, .36, .05, 1.6, -1.02, 1.02]] },
 };
 const LANES = [
-  { x: -7.2, v: 20, kinds: ['lkw', 'lkw', 'lkw', 'lkw', 'bus', 'kombi', 'van', 'limo'] },
-  { x: -3.7, v: 22.5, kinds: ['lkw', 'lkw', 'lkw', 'kombi', 'suv', 'bus', 'limo', 'van'] },
-  { x: 0, v: 26.5, kinds: ['lkw', 'kombi', 'suv', 'limo', 'van', 'kombi', 'moto', 'lkw'] },
-  { x: 3.7, v: 31.5, kinds: ['limo', 'suv', 'kombi', 'limo', 'moto', 'van'] },
+  { x: -5.56, v: 22.5, kinds: ['lkw', 'lkw', 'lkw', 'kombi', 'suv', 'bus', 'limo', 'van'] },
+  { x: -1.32, v: 26.5, kinds: ['lkw', 'kombi', 'suv', 'limo', 'van', 'kombi', 'moto', 'lkw'] },
+  { x: 2.92, v: 31.5, kinds: ['limo', 'suv', 'kombi', 'limo', 'moto', 'van'] },
 ];
 const JAM_KINDS = ['kombi', 'limo', 'suv', 'van', 'kombi', 'limo', 'suv', 'lkw', 'bus', 'kombi', 'van', 'limo'];
-const GAPS = [-5.45, -1.85, 1.85, 5.35];
+const GAPS = [-3.44, .8];
 const FORM = 262; // Stau bildet sich, solange das Huhn im Tunnel ist
 const EXIT_X = -11.2, PARK_X = -17.4;
 const WALK = 4.8, RUN = 7.2, SLOW = 2.6;
@@ -45,14 +44,14 @@ export class Game {
     for (const f of this.far) f.z -= this.z || 0;
     this.pool.push(...this.cars); this.cars.length = 0;
     Object.assign(this, {
-      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: -WALK, air: false, ground: 0, phase: 0, cool: 0, want: 0,
+      x: LANES[1].x, y: 0, z: 0, vx: 0, vy: 0, vz: -WALK, air: false, ground: 0, phase: 0, cool: 0, want: 0,
       run: 0, bonus: 0, combo: 1, comboT: 0, comboX: 99, stage: 0, time: 0, bump: 0, aim: null, aimT: 0,
-      campT: 0, campX: 0, edgeT: 0, huntT: 0, dead: 0, spin: null, rx: 0, ry: 0, rz: 0, hits: 0, killer: null,
+      campT: 0, campX: LANES[1].x, edgeT: 0, huntT: 0, dead: 0, spin: null, rx: 0, ry: 0, rz: 0, hits: 0, killer: null,
       shake: 0, wind: 0, push: 0, pushV: 0,
       jam: { lap: -1, on: false, rel: 0, shut: 0, shutT: 0, filt: 1.5, horn: 2, n: 0 }, rest: { lap: 0, t: 0, n: 0, exits: 0 },
     });
     this.heaps.fill(true); this.heapLap = 0;
-    this.lanes.forEach((l, i) => { l.v = l.v0; l.next = 0; l.head = null; for (let d = 85 + ((i + 3) % 4) * 32; d < 400; d += rand(55, 105)) if (this.busy(l, this.z - d) < 3) this.spawn(l, this.z - d); });
+    this.lanes.forEach((l, i) => { l.v = l.v0; l.next = 0; l.head = null; for (let d = 85 + ((i + 2) % this.lanes.length) * 32; d < 400; d += rand(55, 105)) if (this.busy(l, this.z - d) < 2) this.spawn(l, this.z - d); });
   }
   start() { this.reset(); this.mode = 'run'; this.on('start'); }
   get score() { return Math.floor(this.run + this.bonus); }
@@ -129,7 +128,7 @@ export class Game {
     for (const l of this.lanes) {
       if (!open) { l.next = Math.min(l.next, rand(0, 40)); continue; }
       l.next -= (l.v - this.vz) * dt;
-      if (l.next <= 0) { const z = this.z - 420; if (this.busy(l, z) < 3) { const v = this.spawn(l, z); l.next = v.L + lerp(rand(46, 105), rand(30, 62), dif); } else l.next = 12; }
+      if (l.next <= 0) { const z = this.z - 420; if (this.busy(l, z) < 2) { const v = this.spawn(l, z); l.next = v.L + lerp(rand(46, 105), rand(30, 62), dif); } else l.next = 12; }
     }
     // Wer auf einer Linie stehen bleibt, bekommt Besuch
     if (Math.abs(this.x - this.campX) < 1.4) this.campT += dt; else { this.campT = 0; this.campX = this.x; }
@@ -171,7 +170,7 @@ export class Game {
       if (last && D > 46 && last.z - last.L / 2 > z1 + 4) this.jamAdd(l, last.z - last.L / 2 - rand(2.4, 4));
       l.head = head;
     }
-    if ((J.shutT -= dt) <= 0) { J.shutT = rand(4.2, 6); J.shut = Math.floor(Math.random() * 4); }
+    if ((J.shutT -= dt) <= 0) { J.shutT = rand(4.2, 6); J.shut = Math.floor(Math.random() * this.lanes.length); }
     if ((J.rel -= dt) <= 0 && D > 46) { const c = this.lanes.filter((l, i) => i !== J.shut && l.head?.jam && Math.abs(l.head.z + l.head.L / 2 - z0) < 2.5), h = c.length && pick(c).head; if (h) { h.jam = false; h.go = true; h.vt = h.lane.v; J.rel = rand(.65, 1.15); } else J.rel = .15; }
     for (const v of cars) if (v.go) { v.v = Math.min(v.vt, v.v + (v.truck ? 3.6 : 4.6) * dt); if (v.v >= v.vt) v.go = false; }
     // Töffs schlängeln sich zwischen den Kolonnen durch, der erste nie dort, wo das Huhn steht
@@ -192,13 +191,13 @@ export class Game {
       if (v.lane === this.lanes[0] && !v.exit && !v.jam && !v.tried && !v.truck && q < REST[1] - 6 && q > REST[1] - 40) { v.tried = true; if (Math.random() < (this.x < -9 ? .95 : .5)) { v.exit = 1; v.tx = this.x < -9 ? clamp(this.x, -12, -10.4) : EXIT_X; } }
       if (v.exit === 1) { v.v = damp(v.v, 12.5, .9, dt); if (q < REST[0] + 112) { v.exit = 2; v.tx = PARK_X; v.dec = 3.4 + 1.1 * E.exits++; } }
       if (v.exit === 2 && (v.v = Math.max(0, v.v - v.dec * dt)) < .1) { v.v = 0; v.park = true; v.exit = 3; v.tx = null; }
-      if (v.enter === 1) { v.v = Math.min(v.v + 3.2 * dt, 13); v.park = false; if (v.v > 3) v.tx = EXIT_X; if (v.v > 9 && Math.abs(v.x - EXIT_X) < .3) { if (this.mergeClear(v)) { v.enter = 2; v.tx = -7.2; } else if (q < REST[0] + 62) v.enter = 3; } }
-      if (v.enter === 2) { v.v = Math.min(v.v + 3 * dt, 20); if (Math.abs(v.x + 7.2) < .05) { v.lane = this.lanes[0]; v.tried = true; v.enter = 0; } }
+      if (v.enter === 1) { v.v = Math.min(v.v + 3.2 * dt, 13); v.park = false; if (v.v > 3) v.tx = EXIT_X; if (v.v > 9 && Math.abs(v.x - EXIT_X) < .3) { if (this.mergeClear(v)) { v.enter = 2; v.tx = this.lanes[0].x; } else if (q < REST[0] + 62) v.enter = 3; } }
+      if (v.enter === 2) { v.v = Math.min(v.v + 3 * dt, 20); if (Math.abs(v.x - this.lanes[0].x) < .05) { v.lane = this.lanes[0]; v.tried = true; v.enter = 0; } }
       if (v.enter === 3 && (v.v = Math.max(0, v.v - 5 * dt)) < .1) { v.v = 0; v.park = true; }
     }
     if ((E.t -= dt) <= 0 && p > REST[0] - 60 && p < REST[0] + 70 && E.n < 4) { E.t = rand(4, 7); E.n++; const v = this.spawn({ x: -18, v: 1 }, base - (REST[0] + 112), ['kombi', 'van', 'suv', 'limo', 'lkw']); v.x = -18; v.enter = 1; v.tried = true; }
   }
-  mergeClear(v) { return this.cars.every(u => { if (u === v || u.x < -9.6 || u.x > -4.9) return true; const a = u.z - v.z, b = a + (u.v - v.v - 2) * 2.6, m = (u.L + v.L) / 2 + 5; return a * b > 0 && Math.min(Math.abs(a), Math.abs(b)) > m; }); }
+  mergeClear(v) { return this.cars.every(u => { if (u === v || u.x < -9.6 || u.x > this.lanes[0].x + 2.3) return true; const a = u.z - v.z, b = a + (u.v - v.v - 2) * 2.6, m = (u.L + v.L) / 2 + 5; return a * b > 0 && Math.min(Math.abs(a), Math.abs(b)) > m; }); }
 
   // Stehende Fahrzeuge sind fest: man prallt ab und kann über Dächer laufen
   collide(px, pz, le) {

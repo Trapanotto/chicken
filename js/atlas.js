@@ -1,6 +1,7 @@
 // Alle Beschriftungen in einem einzigen Bild
 const F = '"Helvetica Neue",Helvetica,Arial,sans-serif', S = 1024;
 const R = {
+  rail: [960,736,64,48], sbb: [960,784,64,56],
   zurich: [0, 0, 512, 192], other: [512, 0, 512, 192], poulet: [0, 192, 512, 256], hike: [512, 192, 512, 256],
   trail: [0, 448, 1024, 96], prices: [0, 736, 192, 288], tank: [192, 736, 512, 64], rest: [192, 800, 512, 80], tunnel: [192, 880, 512, 64], gotthard: [192, 944, 384, 80],
   plate: [704, 736, 256, 56], bus: [704, 792, 256, 48], sos: [704, 840, 96, 96], chevron: [800, 840, 96, 96], stau: [896, 840, 128, 96], bridge: [576, 944, 224, 80], eighty: [800, 936, 88, 88], rear: [888, 936, 136, 88],
@@ -15,6 +16,11 @@ export function drawAtlas() {
   const t = (s, x, y, px, col = '#fff', al = 'center', wt = 700) => { g.font = `${wt} ${px}px ${F}`; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y); };
   const frame = (w, h, l = 5) => { g.strokeStyle = '#fff'; g.lineWidth = l; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 14); g.stroke(); };
   const up = (x, y, s) => { g.strokeStyle = '#fff'; g.lineWidth = s * .2; g.beginPath(); g.moveTo(x, y + s); g.lineTo(x, y - s * .8); g.moveTo(x - s * .45, y - s * .3); g.lineTo(x, y - s * .85); g.lineTo(x + s * .45, y - s * .3); g.stroke(); };
+  at('rail','#ed0014',()=>{
+    g.strokeStyle='#fff'; g.lineWidth=5;
+    g.stroke(new Path2D('M8 24H56 M21 11L8 24L21 37 M43 11L56 24L43 37 M32 9V39'));
+  });
+  at('sbb','#f9f9f7',()=>t('SBB',32,30,27,'#101318','center',900));
   at('zurich', '#00703c', (w, h) => { frame(w, h); g.fillStyle = '#d3121b'; g.fillRect(34, 34, 62, 50); t('1', 65, 60, 44); t('Zürich', 112, 62, 58, '#fff', 'left'); t('Gackerswil', 34, 132, 46, '#fff', 'left'); up(410, 70, 38); up(465, 70, 38); t('12 km', 482, 150, 30, '#fff', 'right'); });
   at('other', '#1746a8', (w, h) => { frame(w, h); t('Andere Seite', 34, 66, 52, '#fff', 'left'); up(465, 74, 38); t('2 km', 482, 150, 30, '#fff', 'right'); });
   at('poulet', '#c4141a', (w, h) => { const q = g.createRadialGradient(130, 120, 10, 130, 130, 130); q.addColorStop(0, '#ffd27a'); q.addColorStop(.55, '#d9771a'); q.addColorStop(1, '#6e2b08'); g.fillStyle = q; g.beginPath(); g.ellipse(125, 125, 88, 60, -.15, 0, 7); g.fill(); g.beginPath(); g.ellipse(200, 96, 34, 17, -.6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(228, 74, 11, 0, 7); g.fill(); g.fillStyle = '#7c4a1c'; g.beginPath(); g.moveTo(24, 150); g.lineTo(226, 150); g.lineTo(204, 226); g.lineTo(46, 226); g.fill(); g.strokeStyle = '#c78a45'; g.lineWidth = 5; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(34 + i * 23, 152); g.lineTo(52 + i * 18, 226); g.stroke(); } for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(30 + i * 6, 166 + i * 22); g.lineTo(220 - i * 6, 166 + i * 22); g.stroke(); } t('POULET', 372, 70, 66, '#ffd23c'); t('im Chörbli', 372, 132, 44, '#ffd23c'); t('Nächste Ausfahrt', 372, 196, 28, '#fff', 'center', 500); });

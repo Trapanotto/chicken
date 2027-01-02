@@ -1,3 +1,4 @@
+import { cowMesh } from './cow.js';
 // Kulisse einer ganzen Runde als ein Netz, in Blöcke zu 60 m unterteilt. Position p in Metern, z = -p.
 import { Builder, M, K } from './gl.js';
 import { uv } from './atlas.js';
@@ -10,7 +11,7 @@ const CONC = M(0xb4b0a7, .85, { k: K.GRAIN }), CONC2 = M(0x8d8a83, .9, { k: K.GR
 // Periodisches Rauschen, damit die Runde nahtlos schliesst
 const W = Math.PI * 2 / LAP, n1 = (p, x) => (Math.sin(p * W * 9 + x * .11) + Math.sin(p * W * 17 - x * .07 + 2) * .6 + Math.sin(p * W * 5 + x * .031 + 4)) / 2.6, inside = (p, a, b = 0) => p > a[0] - b && p < a[1] + b;
 const hill = p => smooth(204, 244, p) * (1 - smooth(382, 424, p)), rest = p => smooth(R[0] - 14, R[0] + 24, p) * (1 - smooth(R[1] - 24, R[1] + 14, p));
-function heightL(d, p) { const f = rest(p) * (1 - smooth(42, 70, d)), h = -.12 + (smooth(1, 12, d) * n1(p, d) * .9 + smooth(16, 240, d) * (17 + 13 * n1(p * .5 + 80, d * .3))) * (1 - f) + hill(p) * smooth(3, 26, d) * 15; return inside(p, T) ? Math.max(h, 9.6 + d * .10 + n1(p, d) * .5) : h + smooth(GA[0] - 34, GA[0] + 4, p) * (1 - smooth(GA[1] - 4, GA[1] + 34, p)) * (smooth(2.5, 20, d) * 9.5 + smooth(18, 90, d) * 10) + (inside(p, GA) ? 6.6 * (1 - smooth(6, 30, d)) : 0); }
+function heightL(d, p) { const pasture=smooth(0,2.5,d)*smooth(8,20,p)*(1-smooth(60,78,p)); const f = rest(p) * (1 - smooth(42, 70, d)), h = -.12 + 3.0*pasture + ((1-pasture)*smooth(1, 12, d) * n1(p, d) * .9 + smooth(16, 240, d) * (17 + 13 * n1(p * .5 + 80, d * .3))) * (1 - f) + hill(p) * smooth(3, 26, d) * 15; return inside(p, T) ? Math.max(h, 9.6 + d * .10 + n1(p, d) * .5) : h + smooth(GA[0] - 34, GA[0] + 4, p) * (1 - smooth(GA[1] - 4, GA[1] + 34, p)) * (smooth(2.5, 20, d) * 9.5 + smooth(18, 90, d) * 10) + (inside(p, GA) ? 6.6 * (1 - smooth(6, 30, d)) : 0); }
 function heightR(d, p) { const h = -.12 + smooth(2, 14, d) * (1.1 + n1(p, d)) + smooth(20, 240, d) * (13 + 11 * n1(p * .5 + 200, d * .3)) + hill(p) * smooth(3, 26, d) * 13; return inside(p, T) ? Math.max(h, 9.6 + d * .08 + n1(p, d) * .5) : h; }
 export const ARCH = [[-1.15, 8.75, 7], [15.45, 7.55, 6.6]], archY = (x, [cx, hw, h]) => 2.4 + (h - 2.4) * Math.sqrt(Math.max(0, 1 - ((x - cx) / hw) ** 2));
 const archPts = ([cx, hw, h], n) => { const o = [[cx - hw, 0], [cx - hw, 1.2], [cx - hw, 2.4]]; for (let i = 1; i < n; i++) { const a = Math.PI * (1 - i / n); o.push([cx + Math.cos(a) * hw, 2.4 + Math.sin(a) * (h - 2.4)]); } o.push([cx + hw, 2.4], [cx + hw, 1.2], [cx + hw, 0]); return o; };
@@ -31,13 +32,13 @@ export function makeWorld(gl, dens = 1) {
     const k = rh / W2; for (const s of [-1, 1]) { const a = s * (W2 + ov), ya = h - ov * k; s > 0 ? Q([a, ya, D + ov], [a, ya, -D - ov], [0, h + rh + .15, -D - ov], [0, h + rh + .15, D + ov], ROOF) : Q([a, ya, -D - ov], [a, ya, D + ov], [0, h + rh + .15, D + ov], [0, h + rh + .15, -D - ov], ROOF); Q([Math.min(a, 0), Math.min(ya, h + rh + .15) - (s < 0 ? 0 : -rh - ov * k - .15) * 1, D + ov + .01], [Math.max(a, 0), s > 0 ? ya : h + rh + .15, D + ov + .01], [Math.max(a, 0), (s > 0 ? ya : h + rh + .15) - .25, D + ov + .01], [Math.min(a, 0), (s < 0 ? ya : h + rh + .15) - .25, D + ov + .01], WOOD); }
     for (let f = 0; f < Math.floor(h / 2.6); f++) for (const [fx, n, ax] of [[1, Math.floor(w / 2.2), 0], [1, Math.floor(d / 2.4), 1]]) for (let i = 0; i < n; i++) { if (r() < .35) continue; const u = (i + .5) / n - .5, yy = 1.3 + f * 2.7; for (const s of ax ? [-1, 1] : [1]) { const a = ax ? s * (W2 + .07) : u * w * .9, e = ax ? u * d * .9 : D + .07, h1 = r() < .7 ? WARM : GL; const t = .5; ax ? (s > 0 ? Q([a, yy - .6, e + t], [a, yy - .6, e - t], [a, yy + .6, e - t], [a, yy + .6, e + t], h1) : Q([a, yy - .6, e - t], [a, yy - .6, e + t], [a, yy + .6, e + t], [a, yy + .6, e - t], h1)) : Q([a - t, yy - .6, e], [a + t, yy - .6, e], [a + t, yy + .6, e], [a - t, yy + .6, e], h1); } } };
   const GL = M([.02, .025, .035], .08, { k: K.GLASS });
-  const cow = (x, y, p, ry) => { const W1 = M(0xe6e0d4, .8), B1 = M(r() < .5 ? 0x3a2316 : 0x18181a, .8), C = Math.cos(ry), S = Math.sin(ry), B = (a, c, e, q, f, g, m) => b.ball(x + a * C + e * S, y + c, -p - a * S + e * C, q * Math.abs(C) + g * Math.abs(S), f, q * Math.abs(S) + g * Math.abs(C), m, 9, 6); B(0, 1.12, 0, .95, .46, .40, W1); B(.45, 1.2, .1, .42, .40, .34, B1); B(-.5, 1.22, -.08, .36, .38, .36, B1); B(1.15, 1.02, 0, .34, .22, .18, B1); B(1.42, .92, 0, .15, .14, .13, W1); for (const a of [-.62, .62]) for (const e of [-.22, .22]) b.cyl([x + a * C + e * S, y, -p - a * S + e * C], [x + a * C + e * S, y + .9, -p - a * S + e * C], .07, .10, 5, W1, false); };
+  const cow = (x,y,p,angle) => cowMesh(b,x,y,p,angle,r());
   const gantry = (p, items) => { for (const x of [-10.5, 7.6, 24.3]) b.box(x, 3.7, -p, .28, 7.6, .28, STEEL); for (const y of [6.4, 7.4]) for (const z of [-.35, .35]) b.box(6.9, y, -p + z, 35, .11, .11, STEEL, 'yYzZ'); for (let i = 0; i < 18; i++) { const x = -10.5 + i * 1.93; b.cyl([x, 6.4, -p + .35], [x + 1.93, i % 2 ? 6.4 : 7.4, -p + .35], .035, .035, 4, STEEL, false); } for (const [x, w, h, t, m] of items) { if (t) { board(x, 6.9, p - .5, w, h, t, m); for (const o of [-.28, .28]) { b.box(x + o * w, 6.9 - h / 2 - .1, -p + .85, .5, .07, .16, COOL); glow(x + o * w, 6.8 - h / 2, p - .9, .55, COLD); } } b.box(x, 6.9, -p + .38, w + .06, h + .06, .2, DARK); } };
 
   for (let k = 0; k < BLOCKS; k++) {
     const p0 = k * BLOCK, p1 = p0 + BLOCK, has = p => p >= p0 && p < p1, over = ([a, c]) => p0 < c && p1 > a; G = []; glows.push(G);
     // ---- Gelände
-    const rows = []; for (let p = p0; p <= p1; p += 10) rows.push(p); for (const e of [...T, ...GA]) if (e > p0 && e < p1) rows.push(e - .05, e + .05); rows.sort((a, c) => a - c); const L = [0, 1.5, 4, 8, 14, 24, 38, 44, 60, 95, 150, 260];
+    const rows = []; for (let p = p0; p <= p1; p += 10) rows.push(p); for (const e of [...T, ...GA]) if (e > p0 && e < p1) rows.push(e - .05, e + .05); rows.sort((a, c) => a - c); const L = [0, 1.5, 2.5, 4, 8, 14, 24, 38, 44, 60, 95, 150, 260];
     const tone = (p, d) => .8 + .35 * Math.sin(p * W * 13 + Math.floor(d / 26) * 2) * smooth(20, 40, d);
     for (const [s, f, x0] of [[-1, heightL, -9.5], [1, heightR, 23.2]]) b.loft(rows.map(p => L.map(d => [x0 + s * d, f(d, p), -p])), GRASS, { up: true, shade: (i, j) => tone(rows[i], L[j]) });
     if (over(T)) { const q = rows.filter(p => inside(p, T)), X = [-9.5, -4, 2, 8, 15, 23.2]; if (q.length > 1) b.loft(q.map(p => X.map(x => [x, 9.6 + n1(p, x) * .5 + 1.4 * Math.sin((x + 9.5) / 32.7 * Math.PI), -p])), GRASS, { up: true }); }
@@ -50,11 +51,11 @@ export function makeWorld(gl, dens = 1) {
       for (const p of [p0 + 10, p0 + 50]) if (!(p > R[0] - 5 && p < R[1] + 5)) { b.box(-9.75, .5, -p, .12, 1.15, .07, M(0xe8e8e4, .5)); b.box(-9.75, .86, -p + .04, .07, .16, .02, M([1, .45, .08], .3, { e: 1.5 })); }
     }
     // ---- Bäume
-    const forest = p => .5 + .5 * Math.sin(p * W * 7 + 1), N = Math.round(26 * dens); for (let i = 0; i < N; i++) { const p = p0 + rr(1, 59), s = r() < .5 ? -1 : 1, F = forest(p + (s > 0 ? 160 : 0)); if (r() > .35 + F * .65) continue; const d = s < 0 ? 7 + 85 * r() * r() : 7 + 75 * r() * r(); if (s < 0 && d < 66 && p > R[0] - 14 && p < R[1] + 14) continue; if (s < 0 && d > 14 && d < 60 && p > 70 && p < 205) continue; const y = (s < 0 ? heightL : heightR)(d, p), x = s < 0 ? -9.5 - d : 23.2 + d; if (inside(p, T, 10) && d < 14) continue; if (Math.abs(p - 150) < 9 || Math.abs(p - 415) < 9) continue; r() < .74 ? conifer(x, y, p, rr(8, 19)) : oak(x, y, p, rr(6, 11)); }
+    const forest = p => .5 + .5 * Math.sin(p * W * 7 + 1), N = Math.round(26 * dens); for (let i = 0; i < N; i++) { const p = p0 + rr(1, 59), s = r() < .5 ? -1 : 1, F = forest(p + (s > 0 ? 160 : 0)); if (r() > .35 + F * .65) continue; const d = s < 0 ? 7 + 85 * r() * r() : 7 + 75 * r() * r(); if (s < 0 && p < 58 && d < 13) continue; if (s < 0 && d < 66 && p > R[0] - 14 && p < R[1] + 14) continue; if (s < 0 && d > 14 && d < 60 && p > 70 && p < 205) continue; const y = (s < 0 ? heightL : heightR)(d, p), x = s < 0 ? -9.5 - d : 23.2 + d; if (inside(p, T, 10) && d < 14) continue; if (Math.abs(p - 150) < 9 || Math.abs(p - 415) < 9) continue; r() < .74 ? conifer(x, y, p, rr(8, 19)) : oak(x, y, p, rr(6, 11)); }
     // ---- Gackerswil
     for (const [x, p, w, d, h, a, wd] of [[-34, 84, 10, 9, 5.6, .5, 1], [-52, 104, 11, 10, 8, -.2, 0], [-30, 122, 9, 9, 5.4, .8, 1], [-60, 140, 12, 9, 5.6, .3, 1], [-38, 168, 10, 10, 8, .15, 0], [-56, 186, 11, 9, 5.5, .6, 1], [46, 64, 11, 10, 5.6, -.5, 1], [58, 112, 11, 9, 8, -.3, 0], [44, 182, 10, 9, 5.5, -.7, 1], [-44, 905, 11, 10, 5.6, .4, 1], [-62, 938, 12, 9, 5.6, .1, 1], [50, 890, 10, 9, 5.6, -.4, 1], [56, 1150, 12, 10, 5.6, -.4, 1], [-40, 1180, 11, 9, 5.6, .4, 1]]) if (has(p)) { const y = x < 0 ? heightL(-9.5 - x, p) : heightR(x - 23.2, p); house(x, y, p, w, d, h, a, wd); glow(x + Math.sin(a) * d * .5, y + 2, p - d * .5, 3, DIM); }
     if (has(145)) { const x = -46, y = heightL(36.5, 145); b.box(x, y + 7, -145, 4.4, 15, 4.4, PLASTER, 'xXzZ'); b.box(x, y + 12.4, -145 + 2.25, 2.2, 2.2, .1, M(0xf2ead2, .5, { e: .9 })); b.cyl([x, y + 14.4, -145], [x, y + 25, -145], 3.3, .05, 4, ROOF); b.ball(x, y + 25.3, -145, .3, .3, .3, M(0xd8a520, .3, { m: 1 }), 8, 6); house(x - 1, y, 156, 10, 16, 7, 0, 0); glow(x, y + 12.4, 142, 4, DIM); }
-    for (const [x, p, a] of [[-19, 30, .4], [-24, 38, 2.6], [-17, 47, 1.2], [-28, 52, -.4], [36, 500, .3], [32, 512, 2.4], [40, 520, 1], [-21, 1134, .2], [-26, 1146, 2.2], [-19, 1158, -.7]]) if (has(p)) cow(x, x < 0 ? heightL(-9.5 - x, p) : heightR(x - 23.2, p), p, a);
+    for (const [x, p, a] of [[-13.5, 30, -1.13], [-17.5, 40, -1.9], [-13.5, 50, -1.12], [-28, 52, -.4], [36, 500, .3], [32, 512, 2.4], [40, 520, 1], [-21, 1134, .2], [-26, 1146, 2.2], [-19, 1158, -.7]]) if (has(p)) cow(x, x < 0 ? heightL(-9.5 - x, p) : heightR(x - 23.2, p), p, a);
     // ---- Signalbrücken und Plakate
     const DK = [[-7.2, 1.5, 1.5], [-3.7, 1.5, 1.5], [0, 1.5, 1.5], [3.7, 1.5, 1.5]]; if (has(62)) gantry(62, [...DK.map(q => q.slice(0, 3)), [12.2, 5.2, 1.95, uv.zurich, LIT], [18.6, 5.2, 1.95, uv.other, LIT]]);
     if (has(426)) gantry(426, [[-5.4, 2.3, 1.72, uv.stau, LED], [1.9, 2.3, 1.72, uv.stau, LED], [-1.75, 1.6, 1.6, uv.eighty, LED], [14, 5.2, 1.95, uv.zurich, LIT]]); if (has(590)) gantry(590, [...DK.map(q => q.slice(0, 3)), [14, 6.2, 1.0, uv.rest, LIT]]); if (has(960)) gantry(960, [...DK.map(q => q.slice(0, 3)), [14, 5.6, 1.17, uv.gotthard, LIT]]);
@@ -92,8 +93,42 @@ export function makeAlps(gl, nx = 190, nz = 34) {
   const rows = []; for (let j = 0; j <= nz; j++) { const d = lerp(430, 3300, Math.pow(j / nz, 1.35)), row = []; for (let i = 0; i <= nx; i++) { const a = lerp(-1.75, 1.75, i / nx), X = Math.sin(a) * d, Z = -Math.cos(a) * d, valley = 1 - .72 * Math.exp(-(((a + .05) / .22) ** 2)) * (1 - smooth(2300, 3100, d)); row.push([X, -14 + (smooth(430, 900, d) * 60 * N(X / 260 + 20, Z / 260 + 20) + smooth(800, 2700, d) * 1080 * ridge(X / 1150, Z / 1150)) * valley, Z]); } rows.push(row); }
   b.loft(rows, M([.1, .1, .11], 1, { k: K.ROCK }), { up: true }); return b.mesh(gl);
 }
+
 export function makeTrain(gl) {
-  const b = new Builder(), RD = M(0xc8101a, .3), WT = M(0xe6e6e2, .35), GR = M(0x3a3d42, .5), WN = M([1, .72, .38], .3, { e: 1.8 }); for (let c = 0; c < 6; c++) { const x = c * 21, loco = c === 0; b.box(x, 9.55, 0, 20.2, 2.7, 2.8, loco ? RD : WT); b.box(x, 11, 0, 19.6, .3, 2.2, GR); b.box(x, 8.0, 0, 18, .5, 2.4, GR); for (const s of [-1, 1]) { if (!loco) { b.box(x, 8.7, s * 1.41, 20.2, .5, .03, RD); for (let i = 0; i < 9; i++) b.box(x - 8 + i * 2, 9.9, s * 1.42, 1.4, .95, .03, WN); } else { b.box(x - 7, 10.1, s * 1.42, 2, .9, .03, GR); b.box(x + 1, 9.5, s * 1.42, 3, .7, .03, WT); } } } return b.mesh(gl).instanced(1);
+  const b=new Builder(), red=M(0xeb0818,.31,{e:.28}), white=M(0xf6f7f5,.38),
+    glass=M(0x172437,.19,{m:.33}), stripe=M(0x292c31,.48);
+  const label=(x,y,w,h,t)=>b.quad([x-w/2,y-h/2,1.47],[x+w/2,y-h/2,1.47],[x+w/2,y+h/2,1.47],[x-w/2,y+h/2,1.47],LIT,t);
+  for(let i=0;i<7;i++){
+    const x=i*21, loco=i===0;
+    b.box(x,9.77,0,20.35,3.08,2.84,loco?red:white);
+    b.box(x,11.44,0,19.6,.26,2.47,stripe);
+    b.box(x,8.05,0,19,.44,2.48,DARK);
+    b.box(x,8.56,1.43,20.3,.34,.04,stripe);
+    if(i)b.box(x-10.5,9.7,0,.7,2.6,2.3,DARK);
+    for(const side of [-1,1]){
+      const a=x+side*8.47;
+      b.box(a,9.8,1.44,1.62,2.92,.04,red);
+      b.box(a,10.31,1.48,1.25,1.05,.04,glass);
+      if(!loco)b.box(a,9.8,1.51,.045,2.85,.02,DARK);
+      b.box(x+side*6.55,7.96,0,3.2,.59,2.62,DARK);
+    }
+    if(loco){
+      label(x-3.5,9.95,4.5,2.48,uv.rail);
+      label(x+1.36,9.95,5.2,2.48,uv.sbb);
+      b.box(x-10.2,10.35,0,.05,1,2.55,glass);
+      for(const z of [-1,1]) b.box(x-10.23,9.23,z,.06,.25,.41,COOL);
+      b.cyl([x-4,11.55,0],[x-1,12.35,0],.08,.08,5,DARK,false);
+      b.cyl([x-1,12.35,0],[x-3.8,13.13,0],.06,.06,5,DARK,false);
+      b.box(x-3.8,13.16,0,.23,.07,2,DARK);
+    }else{
+      b.box(x,10.26,1.435,15.3,1.38,.025,stripe);
+      for(let j=-4;j<=4;j++)b.box(x+j*1.68,10.31,1.451,1.46,1.03,.02,j%3?glass:WARM);
+      label(x-1.63,9.14,1.56,.83,uv.rail);
+      label(x+.81,9.14,3.2,.83,uv.sbb);
+      b.box(x,11.21,1.43,20.3,.17,.035,red);
+    }
+  }
+  return b.mesh(gl).instanced(1);
 }
 export function makeGrain(gl) { // Körnerhaufen
   const b = new Builder(), Y = M(0xf2a81e, .35, { e: .12 }), q = rng(3); for (let i = 0; i < 80; i++) { const d = .40 * Math.sqrt(q()), a = q() * 6.283; b.ball(Math.cos(a) * d, .025 + Math.max(0, .24 * (1 - d / .4)) * Math.pow(q(), .5), Math.sin(a) * d, .046, .034, .056, Y, 6, 4); } return b.mesh(gl).instanced(12);

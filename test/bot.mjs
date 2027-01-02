@@ -1,6 +1,6 @@
 // Testfahrer: spielt viele Läufe ohne Browser und meldet Reichweite und Fehler. Aufruf: node test/bot.mjs [Läufe] [Sekunden]
 import { Game, solid } from '../js/game.js';
-const X = [-8.2, -7, -5.4, -3.7, -1.85, 0, 1.85, 3.7, 5.7], N = +process.argv[2] || 10, MAX = +process.argv[3] || 150, out = [], ev = {};
+const X = [-8.2, -5.56, -3.44, -1.32, .8, 2.92, 5.7], N = +process.argv[2] || 10, MAX = +process.argv[3] || 150, out = [], ev = {};
 for (let n = 0; n < N; n++) {
   const g = new Game(e => ev[e] = (ev[e] || 0) + 1); g.start(); let t = 0, tx = 0, stuck = 0, f = 0;
   while (g.mode === 'run' && t < MAX) {

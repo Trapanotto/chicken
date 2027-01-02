@@ -97,16 +97,16 @@ void main(){vec3 P=vP,V=uCam-P;float D=length(V);V/=D;vec2 p=P.xz;float lp=lapP(
  float aa=max(fwidth(P.x),.004)*.8,az=max(fwidth(P.z),.01);
  vec4 n0=texture(tN,p*Q(1134)),n1=texture(tN,p*Q(252)+.37),n2=texture(tN,p*vec2(Q(63),Q(21))),n3=texture(tN,p*Q(38)+.71);
  // Asphalt: Körnung, Flickstellen, Reifenspuren, Risse
- float ln=P.x<7.?P.x+9.05-3.62*floor((P.x+9.05)/3.62)-1.81:mod(P.x-8.4,3.7)-1.85,rut=exp(-pow((abs(ln)-.82)/.36,2.));
+ float ln=P.x<7.?mod(P.x+7.68,4.24)-2.12:mod(P.x-8.4,3.7)-1.85,rut=exp(-pow((abs(ln)-.82)/.36,2.));
  float patchy=smoothstep(.50,.62,n2.g),gr=n0.r*.6+n1.r*.4;vec3 C=vec3(.082,.080,.078)*(.42+.85*gr)*(.82+.36*n3.r);C*=mix(1.,.72,patchy*.7)*mix(1.,.80,rut*.6);
  {float s=exp(-D*.16);C*=1.+(n0.a-.5)*.7*s;C+=vec3(.075,.072,.068)*smoothstep(.80,.98,n0.a)*s;}
- float seam=line(P.x,-1.85,.03,aa)+line(P.x,-5.45,.025,aa);C*=1.-.35*clamp(seam,0.,1.);
+ float seam=line(P.x,.80,.03,aa)+line(P.x,-3.44,.025,aa);C*=1.-.35*clamp(seam,0.,1.);
  float cr=smoothstep(.007,.0,abs(n3.g-.5+(n1.g-.5)*.16))*smoothstep(.45,.6,n2.r);C*=1.-.55*cr;
  // Nässe und Pfützen
  float wet=uW.z*(1.-tun*.62)*(1.-gal*.5),pud=smoothstep(.66-.20*wet,.73-.14*wet,n3.r*.62+n2.b*.30+rut*.10)*step(.12,wet)*smoothstep(.1,.5,wet);C*=mix(1.,.52,wet*.8);
  // Markierungen
  float rs=smoothstep(631.,633.,lp)*(1.-smoothstep(807.,809.,lp)),da=az*.7,m=0.;float d6=dash(lp,6.,18.,da);
- m=max(m,line(P.x,-8.62,.20,aa)*mix(1.,dash(lp,3.,6.,da),rs));m=max(m,line(P.x,5.98,.20,aa));m=max(m,(line(P.x,-5.45,.15,aa)+line(P.x,-1.85,.15,aa)+line(P.x,1.85,.15,aa))*d6);
+ m=max(m,line(P.x,-7.68,.20,aa)*mix(1.,dash(lp,3.,6.,da),rs));m=max(m,line(P.x,5.04,.20,aa));m=max(m,(line(P.x,-3.44,.15,aa)+line(P.x,.80,.15,aa))*d6);
  m=max(m,line(P.x,8.45,.20,aa)+line(P.x,19.3,.20,aa)+(line(P.x,12.05,.15,aa)+line(P.x,15.55,.15,aa))*d6);
  if(rs>.5){m=max(m,line(P.x,-13.0,.15,aa)*smoothstep(655.,662.,lp)*(1.-smoothstep(778.,784.,lp))*dash(lp,3.,6.,da));if(P.x<-19.)m=max(m,dash(lp-632.-88.,.12,3.4,az*.5)*smoothstep(-33.6,-33.5,P.x)*(1.-smoothstep(-28.5,-28.4,P.x))*step(718.,lp)*step(lp,764.));}
  m*=.72+.35*smoothstep(.25,.6,n1.r);C=mix(C,vec3(.60,.58,.53)*mix(1.,.62,wet),clamp(m,0.,1.)*.9);

@@ -55,3 +55,13 @@ test("Lauf, Flattern und Neustart", () => {
   assert.equal(game.run, 0);
   assert.equal(game.y, 0);
 });
+test("Drei Spuren und Start in der Mitte", () => {
+  const game = new Game(() => {});
+  game.start();
+  assert.deepEqual(
+    game.lanes.map((l) => l.x),
+    [-5.56, -1.32, 2.92],
+  );
+  assert.equal(game.x, game.lanes[1].x);
+  assert.ok(game.cars.every((v) => game.lanes.includes(v.lane)));
+});

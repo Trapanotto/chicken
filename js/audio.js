@@ -1,6 +1,6 @@
 import { clamp } from "./util.js";
 
-// Die Aufnahme lädt unabhängig vom Rendern. Alle übrigen Geräusche entstehen beim Spielen.
+// Aufnahmen laden unabhängig vom Rendern.
 export class Sound {
   constructor(light) {
     this.light = light;
@@ -8,6 +8,9 @@ export class Sound {
     try {
       this.on = localStorage.getItem("huhn-ton") !== "0";
     } catch {}
+    this.impactData = fetch("impact.mp3")
+      .then((r) => r.arrayBuffer())
+      .catch(() => null);
     this.sample = fetch("hen.mp3")
       .then((r) => r.arrayBuffer())
       .catch(() => null);
@@ -30,7 +33,11 @@ export class Sound {
       this.hen = this.sample
         .then((b) => b && c.decodeAudioData(b))
         .catch(() => null);
-      this.wet = this.loop(4300);
+      this.impactData
+        .then((b) => b && c.decodeAudioData(b))
+        .then((b) => (this.impact = b))
+        .catch(() => {});
+      this.wet = this.loop(2300);
       this.road = this.loop(180);
       if (!this.light) {
         const delay = c.createDelay(),
@@ -74,9 +81,9 @@ export class Sound {
     if (!this.ctx || !this.on || this.next > this.ctx.currentTime) return;
     const t = this.ctx.currentTime;
     this.next = t + 0.08;
-    this.wet.setTargetAtTime(0.055 * rain, t, 0.15);
-    this.road.setTargetAtTime(0.13 + 0.55 * clamp(traffic), t, 0.09);
-    this.echo?.gain.setTargetAtTime(0.26 * tunnel, t, 0.15);
+    this.wet.setTargetAtTime(0.009 * rain, t, 0.15);
+    this.road.setTargetAtTime(0.018 + 0.13 * clamp(traffic), t, 0.09);
+    this.echo?.gain.setTargetAtTime(0.14 * tunnel, t, 0.15);
   }
   async cluck() {
     if (!this.ctx || !this.on) return;
@@ -128,7 +135,7 @@ export class Sound {
       1850,
       165,
       v.truck ? 0.94 : 0.6,
-      level * 0.82,
+      level * 0.22,
       pan,
       0,
       0.074,
@@ -139,7 +146,7 @@ export class Sound {
         v.truck ? 109 : 235,
         54,
         0.53,
-        0.16 * level,
+        0.32 * level,
         pan,
         0,
         0.06,
@@ -148,32 +155,42 @@ export class Sound {
   horn(v, x) {
     const f = v.truck ? 174 : 415;
     for (const k of [1, 1.19])
-      this.cue("sawtooth", f * k, f * k * 0.94, 0.49, 0.096, x / 4, 0, 0.036);
+      this.cue("sawtooth", f * k, f * k * 0.94, 0.49, 0.125, x / 4, 0, 0.036);
   }
   step() {
-    this.cue("air", 2100 + Math.random() * 900, 430, 0.079, 0.15);
+    this.cue("air", 2100 + Math.random() * 900, 430, 0.055, 0.045);
   }
   flap() {
     for (let i = 0; i < 3; i++)
-      this.cue("air", 970, 130, 0.21, 0.47, 0, i * 0.107, 0.036);
+      this.cue("air", 970, 130, 0.16, 0.26, 0, i * 0.107, 0.036);
   }
   bonus() {
-    this.cue("sine", 740, 1480, 0.16, 0.21);
+    this.cue("sine", 740, 1480, 0.17, 0.33);
   }
   goal() {
     this.cue("triangle", 490, 990, 0.38, 0.31);
     this.cue("sine", 1470, 1480, 0.52, 0.17, 0, 0.13);
   }
   bump() {
-    this.cue("triangle", 175, 62, 0.17, 0.39);
+    this.cue("triangle", 175, 62, 0.17, 0.65);
   }
   thud() {
-    this.cue("sine", 135, 36, 0.32, 0.48);
+    this.cue("sine", 135, 36, 0.25, 0.68);
   }
   crash(truck) {
-    this.thud();
-    this.cue("air", 3200, 85, truck ? 1.15 : 0.85, 1.1);
-    this.cue("air", 790, 120, 0.46, 0.6, 0, 0.09);
+    if (!this.ctx || !this.on) return;
+    if (this.impact) {
+      const hit = this.ctx.createBufferSource();
+      hit.buffer = this.impact;
+      hit.playbackRate.value = truck ? 0.81 : 0.98 + Math.random() * 0.06;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 1.65;
+      hit.connect(gain).connect(this.out);
+      hit.start();
+    }
+    this.cue("triangle", 390, 87, 0.115, 0.81, 0, 0, 0.002);
+    this.cue("sine", 165, truck ? 39 : 54, truck ? 0.52 : 0.36, 1.05, 0, 0.009);
+    this.cue("triangle", 207, 67, 0.19, 0.45, 0, 0.095);
   }
   thunder(tunnel) {
     this.cue("air", 310, 48, 2.8, 1.5 - tunnel, 0, 0.14);

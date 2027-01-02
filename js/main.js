@@ -65,7 +65,7 @@ const cam = { x: 0, y: 0.5, z: 0, rx: 0, ry: 0, rz: 0, fov: 68 },
     fp: 0,
     sx: 0,
     roll: 0,
-    want: { ich: 1, hinten: 0 }[store.get("ansicht")] ?? 0,
+    want: { ich: 1, hinten: 0 }[store.get("ansicht")] ?? 1,
   },
   blood = [0, 0, 0];
 const on = (n, d) => {
@@ -145,7 +145,7 @@ function start() {
   parts.n = 0;
   blood[2] = 0;
   V.fp = 0;
-  V.sx = 0;
+  V.sx = -1.32;
   clearKeys();
   game.start();
   snd.cluck();
@@ -413,7 +413,7 @@ function view(dt) {
     tall = innerWidth < innerHeight,
     k = calm ? 0.15 : 1;
   if (!dead)
-    V.fp = idle ? 0 : damp(V.fp, V.want ?? (g.run > 13 ? 1 : 0), 3.2, dt);
+    V.fp = idle ? 0 : damp(V.fp, V.want, 10, dt);
   const f = smooth(0, 1, V.fp),
     t = g.t;
   F.fp = f > 0.82;
