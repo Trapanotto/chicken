@@ -196,8 +196,8 @@ export function makeTrain(gl) {
       }
     }
     const logo = door > 5 ? l + 2.1 : r - 6.3;
-    sign(logo, 9.05, 1.35, 0.68, uv.rail);
-    sign(logo + 2.56, 9.05, 3.76, 0.68, uv.sbb);
+    sign(logo, 9.09, 1.35, 0.68, uv.rail);
+    sign(logo + 2.85, 9.09, 4.3, 0.68, uv.sbb);
     if (i === 2 || i === 5) {
       for (const z of [-0.44, 0.44]) {
         rod([x - 2, 11.9, z], [x + 0.21, 12.47, z], 0.058);

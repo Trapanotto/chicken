@@ -131,3 +131,16 @@ test("Einsatzwagen fährt auf der rechten Spur und belegt einen regulären Platz
   g.t = g.nextPolice;
   assert.equal(g.spawn(g.lanes[2], -540).kind, "polizei");
 });
+
+test("Die erste Ambulanz folgt der Polizei mit genügend Abstand", () => {
+  const g = new Game(() => {});
+  g.start();
+  const eta = kind => {
+    const car = g.cars.find(v => v.kind === kind);
+    return -car.z / (car.v - g.vz);
+  };
+  assert.ok(eta("ambulanz") - eta("polizei") > 3);
+  g.t = g.nextAmbulance;
+  assert.equal(g.spawn(g.lanes[1], -460).kind, "ambulanz");
+  assert.notEqual(g.spawn(g.lanes[2], -470).kind, "polizei");
+});

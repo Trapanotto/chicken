@@ -1,19 +1,19 @@
 // Alle Beschriftungen in einem einzigen Bild
-const F = '"Helvetica Neue",Helvetica,Arial,sans-serif', S = 1024;
+const F = '"Helvetica Neue",Helvetica,Arial,sans-serif', S = 1024, H = 1088;
 const R = {
   police: [960,798,64,21], crest: [960,819,64,21],
-  rail: [960,736,64,48], sbb: [960,784,64,14],
+  rail: [960,736,64,48], sbb: [0,1024,360,64], ambulance: [368,1024,360,64], rescue: [736,1024,144,64],
   zurich: [0, 0, 512, 192], other: [512, 0, 512, 192], poulet: [0, 192, 512, 256], hike: [512, 192, 512, 256],
   migros: [0,544,1024,96], coop: [0,640,1024,96],
   trail: [0, 448, 1024, 96], prices: [0, 736, 192, 288], tank: [192, 736, 512, 64], rest: [192, 800, 512, 80], tunnel: [192, 880, 512, 64], gotthard: [192, 944, 384, 80],
   plate: [704, 736, 256, 56], bus: [704, 792, 256, 48], sos: [704, 840, 96, 96], chevron: [800, 840, 96, 96], stau: [896, 840, 128, 96], bridge: [576, 944, 224, 80], eighty: [800, 936, 88, 88], rear: [888, 936, 136, 88],
 };
 // Bildkoordinaten [u0, v0, u1, v1], v von unten, mit einem Pixel Rand
-export const uv = Object.fromEntries(Object.entries(R).map(([k, [x, y, w, h]]) => [k, [(x + 1) / S, 1 - (y + h - 1) / S, (x + w - 1) / S, 1 - (y + 1) / S]]));
-export const TRAIL_STEP = 96 / S;
+export const uv = Object.fromEntries(Object.entries(R).map(([k, [x, y, w, h]]) => [k, [(x + 1) / S, 1 - (y + h - 1) / H, (x + w - 1) / S, 1 - (y + 1) / H]]));
+export const TRAIL_STEP = 96 / H;
 
 export function drawAtlas() {
-  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.textBaseline = 'middle'; g.textAlign = 'center';
+  const c = document.createElement('canvas'); c.width = S; c.height = H; const g = c.getContext('2d'); g.textBaseline = 'middle'; g.textAlign = 'center';
   const at = (n, bg, f) => { const [x, y, w, h] = R[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.fillStyle = bg; g.fillRect(0, 0, w, h); f(w, h); g.restore(); };
   const t = (s, x, y, px, col = '#fff', al = 'center', wt = 700) => { g.font = `${wt} ${px}px ${F}`; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y); };
   const frame = (w, h, l = 5) => { g.strokeStyle = '#fff'; g.lineWidth = l; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 14); g.stroke(); };
@@ -27,7 +27,14 @@ export function drawAtlas() {
     g.strokeStyle='#fff'; g.lineWidth=5;
     g.stroke(new Path2D('M8 24H56 M21 11L8 24L21 37 M43 11L56 24L43 37 M32 9V39'));
   });
-  at('sbb','#f9f9f7',()=>t('SBB CFF FFS',32,8,9.5,'#101318','center',900));
+  const label = (slot,bg,color,text) => at(slot,bg,(w,h)=>{
+    g.fillStyle=color;
+    g.font='900 46px '+F;
+    g.fillText(text,w/2,h/2+2,w-26);
+  });
+  label('sbb','#f9f9f7','#101318','SBB CFF FFS');
+  label('ambulance','#fff','#d61720','AMBULANZ');
+  label('rescue','#d61720','#fff','144');
 
   at('zurich', '#00703c', (w, h) => { frame(w, h); g.fillStyle = '#d3121b'; g.fillRect(34, 34, 62, 50); t('1', 65, 60, 44); t('Zürich', 112, 62, 58, '#fff', 'left'); t('Gackerswil', 34, 132, 46, '#fff', 'left'); up(410, 70, 38); up(465, 70, 38); t('12 km', 482, 150, 30, '#fff', 'right'); });
   at('other', '#1746a8', (w, h) => { frame(w, h); t('Andere Seite', 34, 66, 52, '#fff', 'left'); up(465, 74, 38); t('2 km', 482, 150, 30, '#fff', 'right'); });

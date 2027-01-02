@@ -150,14 +150,64 @@ export const PAINTS = [[.62, .64, .67], [.03, .035, .042], [.78, .78, .76], [.30
 export const TRUCK_PAINTS = [[.03, .11, .30], [.72, .72, .70], [.38, .02, .02], [.02, .16, .10], [.60, .25, .02]];
 
 // Je Art zwei Netze: nah und fern
+function ambulance(b,fine){
+  const white=M(0xf8faf9,.32),red=M(0xf12716,.28,{e:.31}),neon=M(0xeeff29,.35,{e:.47});
+  const n=fine?4:2;
+  rbox(b,0,1.605,-.97,2.17,2.57,4.24,.13,white,n);
+  rbox(b,0,.79,2.04,2,1.02,2.1,.14,white,n);
+  rbox(b,0,1.73,1.56,1.97,1.26,1.14,.14,white,n);
+  b.quad([-.91,1.29,2.77],[.91,1.29,2.77],[.89,2.29,2.06],[-.89,2.29,2.06],GLASS);
+  b.box(0,1.22,2.84,1.91,.13,.39,red);
+  b.box(0,.835,3.095,1.11,.44,.06,TRIM);
+  b.box(0,.405,3.074,1.98,.182,.099,DARK);
+  b.quad([-.255,.39,3.14],[.255,.39,3.14],[.255,.504,3.14],[-.255,.504,3.14],SIGN,uv.plate);
+  for(let i=0;i<4;i++) b.box(0,.68+i*.097,3.133,1.04,.014,.01,CHROME);
+  b.quad([-.71,2.508,1.19],[.71,2.508,1.19],[.71,2.769,1.19],[-.71,2.769,1.19],LIT,uv.ambulance);
+  b.box(0,2.825,1.14,1.34,.092,.05,red);
+  b.box(0,2.91,-.74,1.34,.11,1.47,WHITE);
+  for(const d of [-1,1]){
+    const beacon=M([.018,.24,1],.16,{k:d<0?11:12});
+    const panel=(z,y,w,h,m,x=1.09)=>b.box(d*x,y,z,.018,h,w,m);
+    const decal=(z,y,w,h,map)=>{
+      const a=d*1.119, r=d*w/2;
+      b.quad([a,y-h/2,z+r],[a,y-h/2,z-r],[a,y+h/2,z-r],[a,y+h/2,z+r],LIT,map);
+    };
+    panel(-.97,1.25,4.05,.45,red);
+    panel(-.97,1.53,4.05,.081,neon);
+    panel(-.97,.79,4.05,.065,neon);
+    panel(-.97,2.65,4.05,.126,red);
+    panel(-2.25,2.05,.98,.98,red);
+    panel(-2.25,2.05,.68,.203,white,1.11);
+    panel(-2.25,2.05,.203,.68,white,1.11);
+    decal(-.34,2.07,2.46,.46,uv.ambulance);
+    decal(-.31,1.25,.97,.43,uv.rescue);
+    b.box(.83*d,2.787,1.105,.39,.232,.29,beacon);
+    b.box(.83*d,2.787,-3.015,.39,.232,.23,beacon);
+    b.box(.26*d,.87,3.153,.15,.055,.032,beacon);
+    b.box(.755*d,.89,3.093,.32,.146,.061,BEAM);
+    b.box(.78*d,1.02,3.091,.308,.04,.055,AMBER);
+    b.box(1.102*d,1.746,2.22,.16,.32,.146,TRIM);
+    b.box(1.023*d,1.76,2.18,.176,.055,.071,TRIM);
+    panel(1.98,1.145,1.67,.204,red,1.006);
+    const window=[[1.04,1.34],[2.71,1.34],[2.05,2.23],[1.04,2.23]].map(([z,y])=>[d*.994,y,z]);
+    b.quad(...(d>0?window.reverse():window),GLASS);
+    for(const z of [1.99,-1.94]) b.ball(d*(z>0?1:1.087),.402,z,.026,.473,.471,WELL,12,6);
+    b.box(.93*d,1,-3.09,.115,.62,.04,TAIL);
+    b.box(.48*d,1.92,-3.097,.81,.6,.02,GLASS);
+    for(let i=0;i<4;i++)b.box(.49*d,.64+i*.198,-3.102,.875,.19,.02,i%2?red:neon);
+  }
+  b.quad([.51,1.29,-3.13],[-.51,1.29,-3.13],[-.51,1.7,-3.13],[.51,1.7,-3.13],LIT,uv.rescue);
+}
+
 SPEC.polizei={...SPEC.kombi,police:true};
 export function makeCars(gl, tick) {
-  const o = {}; for (const k of [...Object.keys(PARTS),'wheel']) o[k] = [1, 0].map(f => { const b = new Builder(); special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : wheelMesh(b, f); return b.mesh(gl).instanced(k === 'wheel' ? (f ? 160 : 320) : 40); });
+  const o = {}; for (const k of [...Object.keys(PARTS),'wheel']) o[k] = [1, 0].map(f => { const b = new Builder(); k==='ambulanz' ? ambulance(b,f) : special[k] ? special[k](b,f) : SPEC[k] ? carMesh(b, SPEC[k], f) : k === 'lkw' ? lkwMesh(b, f) : k === 'bus' ? busMesh(b, f) : k === 'moto' ? motoMesh(b, f) : wheelMesh(b, f); return b.mesh(gl).instanced(k === 'wheel' ? (f ? 160 : 320) : 40); });
   return o;
 }
 // Räder [x, Höhe, z, Breite] und Leuchten [x, y, z, Grösse] für Darstellung und Licht
 const w4 = (x, r, a, w) => a.flatMap(z => [[-x, r, z, w], [x, r, z, w]]);
 export const PARTS = {
+  ambulanz: { wheels:w4(.987,.406,[1.99,-1.94],.276),lamp:[.755,.89,3.16,.86],tail:[.93,1,-3.16,.39] },
  tesla:{wheels:w4(.825,.34,[1.43,-1.44],.235),lamp:[.58,.62,2.38,.7],tail:[.6,.8,-2.38,.35]},
  microlino:{wheels:[...w4(.62,.256,[.79],.16),...w4(.39,.256,[-.76],.16)],lamp:[.71,.91,.79,.58],tail:[.38,.57,-1.27,.28]},
  charleston:{wheels:w4(.655,.32,[1.22,-1.18],.145),lamp:[.48,.84,1.63,.58],tail:[.59,.57,-1.86,.28]},

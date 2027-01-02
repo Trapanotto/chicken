@@ -86,7 +86,7 @@ export class Sound {
       distance = 100;
     if (game.mode === "run")
       for (const v of game.cars) {
-        if (v.kind !== "polizei" || v.v < 3) continue;
+        if ((v.kind !== "polizei" && v.kind !== "ambulanz") || v.v < 3) continue;
         const d = Math.hypot(game.z - v.z, game.x - v.x, 2);
         if (d < distance) {
           distance = d;
@@ -115,7 +115,7 @@ export class Sound {
     }
     const { tone, level, pan } = this.alert,
       dz = game.z - car.z;
-    const pitch = game.t % 1 < 0.5 ? 440 : 587;
+    const pitch = car.kind === "ambulanz" ? (game.t % .76 < .38 ? 523 : 698) : (game.t % 1 < .5 ? 440 : 587);
     const doppler = 343 / (343 - ((car.v - game.vz) * dz) / distance);
     tone.frequency.setTargetAtTime(pitch * doppler, t, 0.014);
     const volume =

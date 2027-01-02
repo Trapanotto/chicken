@@ -56,7 +56,7 @@ vec3 env(vec3 r,vec3 p,float rough,float tun,float gal){vec3 c;float y=r.y;
 void main(){vec3 C=vC.rgb*vC.rgb,P=vP,V=uCam-P;float D=length(V);V/=D;vec3 N=normalize(vN);float rough=vC.a,metal=vM.x,e=vM.y;int k=int(vM.z+.5);vec3 em=vec3(0.);
  float tun=tunnel(P.z)*step(P.y,7.4)*step(-10.4,P.x)*step(P.x,23.1),gal=gallery(P.z)*step(P.x,7.6)*step(P.y,6.6)*step(-10.,P.x),occ=1.;
  if(k==1)C*=vT.rgb;
- else if(k==2){vec2 q=vU;if(vM.w>.5)q.y-=vT.w*.09375;C=texture(tA,q).rgb;C=C*C;em=C*e*(.35+.65*uDark);}
+ else if(k==2){vec2 q=vU;if(vM.w>.5)q.y-=vT.w*96./float(textureSize(tA,0).y);C=texture(tA,q).rgb;C=C*C;em=C*e*(.35+.65*uDark);}
  else if(k==8)em=C*C*e*(.55+.45*uDark);
  else if(k==11||k==12)em=vec3(.025,.33,3.8)*max(0.,vT.w*(k==11?-1.:1.));
  else if(k==9)em=C*e*(.35+2.*vM.w);
