@@ -2,7 +2,7 @@
 <html lang="de-CH">
   <head>
     <meta charset="utf-8" />
-    <title>Huhn auf der A1</title>
+    <title>Trapanotto Chicken Run</title>
     <meta
       name="description"
       content="Ein Huhn rennt auf der Autobahn dem Verkehr entgegen. 3D-Spiel für Handy und Computer, direkt im Browser."
@@ -298,21 +298,21 @@
       }
       h1 {
         font:
-          italic 1000 clamp(44px, 10vmin, 115px)/0.89 Arial,
+          italic 1000 min(5.1vw, 9vh, 108px)/0.89 Arial,
           sans-serif;
         letter-spacing: -0.065em;
         text-transform: uppercase;
         text-shadow: 0 0.05em 0.18em #0c10274a;
       }
       h1 small {
-        font-size: 0.53em;
-        letter-spacing: -0.045em;
+        font-size: 0.41em; color: #ffda43;
+        letter-spacing: 0.12em;
         display: block;
-        margin-top: 0.24em;
+        margin-bottom: 0.28em;
       }
       h1 b {
         display: inline-block;
-        font-size: 1.18em;
+        font-size: 0.88em;
         letter-spacing: -0.06em;
         background: #db202c;
         line-height: 1;
@@ -415,12 +415,12 @@
           background: linear-gradient(0deg, #060b16e8, transparent 43%);
         }
         h1 {
-          font-size: min(14vw, 7vh);
+          font-size: min(11vw, 6vh);
         }
       }
       @media (max-height: 460px) {
         h1 {
-          font-size: 10vh;
+          font-size: min(5.1vw, 9vh);
         }
         #t {
           gap: 14px;
@@ -436,7 +436,7 @@
     ><canvas id="blood" width="2" height="2" aria-hidden="true"></canvas>
     <div class="s" id="t">
       <h1>
-        Huhn <small>auf der <b>A1</b></small>
+        <small>Trapanotto</small> Chicken <b>Run</b>
       </h1>
       <button id="go" disabled>Wird geladen …</button><i id="progress"></i>
     </div>
