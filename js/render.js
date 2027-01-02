@@ -1,8 +1,9 @@
+import { makeTrain } from './train.js';
 // Darstellung: baut alles auf, wählt die Stufe und zeichnet ein Bild mit wenigen Aufrufen
 import { Program, Mesh, mat4 } from './gl.js';
 import * as S from './shaders.js';
 import { makeCars, PARTS, PAINTS, TRUCK_PAINTS } from './cars.js';
-import { makeWorld, makeAlps, makeTrain, makeGrain, BLOCK, BLOCKS } from './world.js';
+import { makeWorld, makeAlps, makeGrain, BLOCK, BLOCKS } from './world.js';
 import { makeChicken, makeBeak, Rig } from './chicken.js';
 import { drawAtlas } from './atlas.js';
 import { LAP, REST } from './route.js';
@@ -94,10 +95,10 @@ export class Renderer {
     const i0 = Math.floor(-(cz + 5) / BLOCK), i1 = Math.floor((-cz + T.far) / BLOCK); this.i0 = i0; this.i1 = i1; const wd = .3 + .7 * f.wx.dark; for (let i = i0; i <= i1; i++) { const lap = Math.floor(i / BLOCKS), a = this.world.glows[((i % BLOCKS) + BLOCKS) % BLOCKS], o = -lap * LAP; for (let j = 0; j < a.length; j += 7) { const z = a[j + 2] + o; if (z < cz && cz - z < T.far) put(a[j], a[j + 1], z, a[j + 3], a[j + 4] * wd, a[j + 5] * wd, a[j + 6] * wd); } }
     this.up2(G); const R = this.grain; R.num = 0; const lap = Math.floor((g.run + 300) / LAP), oz = off - lap * LAP; HEAPS.forEach((h, i) => { if (g.heaps[i] && cz + h.at - oz > -5 && cz + h.at - oz < 150) R.add(h.x, 0, oz - h.at, i, 1, 1, 1, 0, 1, 1, 0, 0); }); R.upload();
     // Während der Anfahrt einmal sicher im Sichtfeld kreuzen.
-    const approach = g.mode==='run' && g.lapPos>=93 && g.lapPos<150;
+    const approach = g.mode==='run' && g.lapPos>=98 && g.lapPos<150;
     if (approach && !this.crossing) this.trainX=58;
     this.crossing=approach;
-    this.trainX -= 24 * f.dt; if (this.trainX < -420) this.trainX = 260 + 300 * Math.random(); this.train.num = 0; for (const o of [0, -LAP]) if ((g.mode==='intro' || this.crossing || g.mode==='over') && Math.abs(o - 150 - cz) < T.far && this.trainX < 200 && !this.train.num) this.train.add(this.trainX, 0, o - 150, 0, 1, 1, 1, 0, 1, 1, 0, 0); this.train.upload();
+    this.trainX -= 20 * f.dt; if (this.trainX < -420) this.trainX = 260 + 300 * Math.random(); this.train.num = 0; for (const o of [0, -LAP]) if ((g.mode==='intro' || this.crossing || g.mode==='over') && Math.abs(o - 150 - cz) < T.far && this.trainX < 200 && !this.train.num) this.train.add(this.trainX, 0, o - 150, 0, 1, 1, 1, 0, 1, 1, 0, 0); this.train.upload();
     // Teilchen
     const Q = this.parts; Q.n = Math.min(f.parts.n, Q.max); Q.a.set(f.parts.a.subarray(0, Q.n * 12)); for (let i = 0; i < Q.n; i++) Q.a[i * 12 + 2] += off; this.up2(Q);
   }

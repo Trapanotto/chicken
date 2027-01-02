@@ -113,7 +113,7 @@ export class Game {
       const distance = this.z - v.z;
       if (distance < -v.L / 2 - 2) continue;
       const eta = (distance - v.L / 2) / (v.v - this.vz);
-      if (eta > .85) continue;
+      if (eta > (v.lane === middle ? .85 : 1.25)) continue;
       if (v.lane === middle) danger = true;
       else if (v.x < middle.x) left++;
       else right++;
